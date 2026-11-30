@@ -1,6 +1,8 @@
 // Tela de batalha: mostra o log do servidor passo a passo e oferece as ações.
 import { api } from "./api.js";
 import { desenharCriatura } from "./sprites.js";
+import { Cenario } from "./cenarios.js";
+import { Efeitos } from "./efeitos.js";
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -12,6 +14,26 @@ export class TelaBatalha {
     this.msg = document.getElementById("msg-batalha");
     this.acoes = document.getElementById("acoes");
     this.ativa = false;
+    this.regiao = "";          // nome do lugar no mapa (o main.js avisa antes de abrir)
+    this.cenario = new Cenario(document.getElementById("fundo-batalha"));
+    this.quadro = 0;
+    this.efeitos = new Efeitos(document.getElementById("efeitos-batalha"), this.el.querySelector(".arena"));
+    this.golpePorNome = {};
+    for (const [id, g] of Object.entries(D.golpes || {})) this.golpePorNome[g.nome] = id;
+  }
+
+  // animação: as criaturas "respiram" e as chamas/faíscas mexem
+  animar() {
+    clearInterval(this.relogio);
+    this.relogio = setInterval(() => { this.quadro ^= 1; this.redesenhar(); }, 380);
+  }
+  redesenhar() {
+    for (const lado of ["inimigo", "jogador"]) {
+      const sprite = this.el.querySelector(`.lado.${lado} .sprite`), esp = sprite.dataset.especie;
+      if (!esp) continue;
+      const q = lado === "inimigo" ? this.quadro : this.quadro ^ 1;
+      desenharCriatura(sprite, esp, this.D.criaturas[esp], { espelho: lado === "jogador", quadro: q });
+    }
   }
 
   tipoTag(tipo) {
@@ -21,7 +43,9 @@ export class TelaBatalha {
   async abrir(estado, mensagens) {
     this.ativa = true;
     this.estado = estado;
-    this.el.className = `tela-cheia terreno-${estado.batalha.terreno}`;
+    this.el.className = "tela-cheia";
+    this.cenario.iniciar(estado.batalha.terreno, this.regiao);
+    this.animar();
     this.acoes.innerHTML = "";
     this.render();
     await this.mostrar(mensagens);
@@ -44,8 +68,8 @@ export class TelaBatalha {
     if (xp) xp.style.width = `${(100 * (c.xp - c.xp_nivel)) / (c.xp_proximo - c.xp_nivel)}%`;
     const sprite = el.querySelector(".sprite");
     if (sprite.dataset.especie !== c.especie) {
-      desenharCriatura(sprite, c.especie, this.D.criaturas[c.especie]);
       sprite.dataset.especie = c.especie;
+      this.redesenhar();
     }
     el.dataset.hpMax = c.hp_max;
   }
@@ -64,13 +88,20 @@ export class TelaBatalha {
     for (const item of log) {
       if (typeof item === "string") {
         this.msg.textContent = item;
-        await esperar(950);
+        const usou = item.match(/^(.*) usou (.+)!$/), id = usou && this.golpePorNome[usou[2]];
+        if (id) { // "Fulano usou Jato d'Água!": mostra o golpe acontecendo
+          const de = usou[1].endsWith(" selvagem") ? "inimigo" : "jogador";
+          await esperar(250);
+          await this.efeitos.tocar(id, this.D.golpes[id].tipo, de, this.el.querySelector(`.lado.${de} .sprite`));
+          await esperar(120);
+        } else await esperar(950);
       } else if ("troca" in item) {
         this.preencher("jogador", this.estado.time[item.troca]);
       } else if ("lado" in item) {
         const el = this.el.querySelector(`.lado.${item.lado}`);
         const sprite = el.querySelector(".sprite");
         sprite.classList.remove("acerto"); void sprite.offsetWidth; sprite.classList.add("acerto");
+        this.efeitos.sacudir(sprite);
         this.barraHp(item.lado, item.hp, Number(el.dataset.hpMax));
         await esperar(450);
       }
@@ -139,6 +170,8 @@ export class TelaBatalha {
       this.continuar();
     } else {
       this.ativa = false;
+      clearInterval(this.relogio);
+      this.cenario.parar();
       this.el.classList.add("oculto");
       this.aoTerminar(r.estado);
     }

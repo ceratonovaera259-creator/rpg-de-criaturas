@@ -1,7 +1,7 @@
-// Gerado por ferramentas/publicar.py — versão 2.0-parte10d
+// Gerado por ferramentas/publicar.py — versão 2.0-parte12
 // Busca sempre a versão nova na internet primeiro; sem internet, usa a cópia guardada no aparelho.
-const CACHE = "rpg-2.0-parte10d";
-const ARQUIVOS = ["./", "css/estilo.css", "dados/criaturas.json", "dados/golpes.json", "dados/mapa.json", "dados/tipos.json", "dados/versao.json", "icones/icone-192.png", "icones/icone-512.png", "index.html", "js/ambiente.js", "js/api.js", "js/arvores.js", "js/batalha.js", "js/bolsa.js", "js/construcoes.js", "js/main.js", "js/mapa.js", "js/motor.js", "js/personagem.js", "js/sobrenatural.js", "js/som.js", "js/sprites.js", "manifest.webmanifest"];
+const CACHE = "rpg-2.0-parte12";
+const ARQUIVOS = ["./", "css/estilo.css", "dados/criaturas.json", "dados/golpes.json", "dados/mapa.json", "dados/tipos.json", "dados/versao.json", "icones/icone-192.png", "icones/icone-512.png", "index.html", "js/ambiente.js", "js/api.js", "js/arvores.js", "js/batalha.js", "js/bolsa.js", "js/cenarios.js", "js/construcoes.js", "js/efeitos.js", "js/main.js", "js/mapa.js", "js/motor.js", "js/personagem.js", "js/sobrenatural.js", "js/som.js", "js/sprites.js", "manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).catch(() => {}));

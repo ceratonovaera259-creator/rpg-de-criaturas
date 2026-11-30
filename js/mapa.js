@@ -1058,7 +1058,7 @@ export class Mapa {
   // ---------- Desenho a cada quadro ----------
   desenhar(dt, t) {
     // anda em linha reta até o tile de destino (na diagonal o passo é mais comprido)
-    const vel = 8 * Math.max(0, dt);
+    const vel = 7 * Math.max(0, dt); // tiles por segundo (era 8: mais calmo e fácil de controlar)
     const dx = this.pos.x - this.vis.x, dy = this.pos.y - this.vis.y, d = Math.hypot(dx, dy);
     if (d <= vel) this.vis = { x: this.pos.x, y: this.pos.y };
     else if (d > 1e-6) { this.vis.x += (dx / d) * vel; this.vis.y += (dy / d) * vel; }

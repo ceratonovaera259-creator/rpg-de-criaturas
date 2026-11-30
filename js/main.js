@@ -119,12 +119,23 @@ function resolverPasso(dir) { // na diagonal, se bater numa quina, escorrega pel
   return livre(x + dx, y + dy) ? [dx, dy] : null;
 }
 
+// Movimento mais controlado:
+// - o próximo passo só é decidido quando o atual está quase no fim (antes era com 1/3 do
+//   caminho ainda faltando, e ao soltar a tecla ele andava um quadrado a mais);
+// - parado, um toque rápido numa direção nova só VIRA o Yanjiro; segurando, ele anda.
+const QUASE_CHEGANDO = 0.15, TEMPO_VIRAR = 90;
+let dirAntes = null, dirDesde = 0;
 function tentarPasso() {
   const dir = dirToque || direcaoTeclado();
+  const agora = performance.now();
+  if (dir !== dirAntes) { dirAntes = dir; dirDesde = agora; }
   if (!dir || ocupado || batalha.ativa || menuAberto || bolsa.aberta || !estado) return;
-  if (Math.hypot(mapa.vis.x - mapa.pos.x, mapa.vis.y - mapa.pos.y) > 0.35) return; // termina o passo atual
+  const falta = Math.hypot(mapa.vis.x - mapa.pos.x, mapa.vis.y - mapa.pos.y);
+  if (falta > QUASE_CHEGANDO) return; // termina o passo atual
   const [vx, vy] = VETOR[dir];
-  mapa.dir = vx ? (vx < 0 ? "esquerda" : "direita") : vy < 0 ? "cima" : "baixo"; // vira mesmo se não der para andar
+  const virado = vx ? (vx < 0 ? "esquerda" : "direita") : vy < 0 ? "cima" : "baixo";
+  if (falta === 0 && virado !== mapa.dir && agora - dirDesde < TEMPO_VIRAR) { mapa.dir = virado; return; }
+  mapa.dir = virado; // vira mesmo se não der para andar
   const passo = resolverPasso(dir);
   if (!passo) return;
   const [dx, dy] = passo;
@@ -179,6 +190,7 @@ async function iniciarEncontro(b) {
     const r = await api.encontro(b.especie, Math.floor(b.x / 16), Math.floor((b.y - 1) / 16));
     aplicarEstado(r.estado);
     await new Promise((ok) => setTimeout(ok, 200));
+    batalha.regiao = mapa.ambiente.regiao;
     batalha.abrir(r.estado, r.eventos);
   } catch (e) {
     avisar(e.message);
@@ -241,8 +253,15 @@ addEventListener("orientationchange", () => setTimeout(ajustarEscala, 200));
     const raio = r.width * 0.32, d = Math.hypot(dx, dy);
     if (d > raio) { dx *= raio / d; dy *= raio / d; }
     bola.style.transform = `translate(${dx}px, ${dy}px)`;
-    if (d < r.width * 0.1) { dirToque = null; return; } // zona morta no meio
-    const setor = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+    if (d < r.width * 0.16) { dirToque = null; return; } // zona morta no meio (maior: menos passo sem querer)
+    const ang = Math.atan2(dy, dx);
+    if (dirToque) { // "trava" na direção atual: só troca quando o dedo passa bem da divisa
+      const atual = OITO.indexOf(dirToque) * (Math.PI / 4);
+      let dif = Math.abs(ang - atual) % (Math.PI * 2);
+      if (dif > Math.PI) dif = Math.PI * 2 - dif;
+      if (dif < Math.PI / 8 + 0.17) return;
+    }
+    const setor = Math.round(ang / (Math.PI / 4));
     dirToque = OITO[(setor + 8) % 8];
   };
   const soltar = () => { dirToque = null; bola.style.transform = ""; pad.classList.remove("segurando"); };
@@ -360,7 +379,7 @@ if (salvo) {
   aplicarEstado(salvo);
   $("hud").classList.remove("oculto");
   $("barras").classList.remove("oculto");
-  if (salvo.batalha) batalha.abrir(salvo, ["A batalha continua!"]);
+  if (salvo.batalha) { batalha.regiao = mapa.ambiente.regiao; batalha.abrir(salvo, ["A batalha continua!"]); }
 } else {
   mostrarEscolha();
 }

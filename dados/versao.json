@@ -1,13 +1,11 @@
 {
- "versao": "2.0-parte10d",
+ "versao": "2.0-parte12",
  "novidades": [
-  "Selva das Cachoeiras (ao norte dos Picos Gelados): cachoeiras em degraus, selva e um lago enorme e fundo.",
-  "Planalto das Tempestades (nordeste): chuva, raios caindo nas pedras para-raios e o Faíscol morando lá.",
-  "Rochedos de Cristal (a leste do Deserto): cristais, cavernas, ravinas e golens de pedra e de cristal.",
-  "Campos de Chamas (a leste do Vulcão): campos de fogo, rio de lava e névoa laranja. E o Mar de Dunas no deserto.",
-  "Cada lugar agora tem as criaturas que combinam com ele.",
-  "Ajustes: pontes mais largas, paredão de rocha entre os Rochedos e o Desfiladeiro e centro de cura na Selva.",
-  "Cada centro de cura agora tem o estilo do lugar: abrigo de pedra no Vulcão, cabana na neve, palafita na Selva...",
-  "Centros de cura novos no Planalto, na Floresta Espiritual, nos Rochedos de Cristal e nos Campos de Chamas."
+  "Golpes animados: Jato d'Água sai como jato, Brasa joga bolas de fogo, Trovão cai do céu, Terremoto treme a tela...",
+  "Os bichos avançam nos golpes de contato e quem apanha balança.",
+  "Criaturas redesenhadas: cada uma tem o próprio desenho em pixel art, e elas se mexem (chamas, faíscas, bolhas).",
+  "Cenários de batalha novos: cada lugar tem o seu, animado (neve, chuva e raios, cachoeira, fogo, cristais...).",
+  "Movimento mais controlado: o Yanjiro não anda mais um quadrado a mais ao soltar, e um toque rápido só vira ele.",
+  "Analógico do celular mais firme: não fica pulando entre as direções."
  ]
 }

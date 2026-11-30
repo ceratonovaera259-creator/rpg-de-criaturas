@@ -5,7 +5,7 @@
 // Coordenadas: tudo aqui está em "pixels de arte" do mundo (16 por tile).
 // O mapa amplia 3x na hora de desenhar (this.m.px faz isso).
 
-import { desenharCriatura } from "./sprites.js";
+import { spriteCriatura } from "./sprites.js";
 import { Sobrenatural, NEVOAS } from "./sobrenatural.js";
 
 // ---------- Utilidades ----------
@@ -897,33 +897,22 @@ export class Ambiente {
     }
   }
 
-  // Miniatura (1 pixel de arte por "quadradinho") do mesmo sprite usado na batalha
+  // Versão pequena (22 px) do mesmo desenho da batalha, nos 2 quadros da animação e nos 2 lados
   spriteCriatura(especie) {
     if (this.sprCriaturas.has(especie)) return this.sprCriaturas.get(especie);
-    const info = this.criaturas[especie];
-    const tam = 8 + (info.estagio || 1) * 2;
-    const grande = document.createElement("canvas");
-    grande.width = grande.height = (tam + 2) * 2; // desenha com 2px por quadrado...
-    desenharCriatura(grande, especie, info);
-    const fonte = grande.getContext("2d").getImageData(0, 0, grande.width, grande.height).data;
-    const fazer = (espelho) => { // ...e pega 1 pixel de cada quadrado (o da pupila, nos olhos)
-      const c = document.createElement("canvas");
-      c.width = c.height = tam;
-      const ctx = c.getContext("2d");
-      const img = ctx.createImageData(tam, tam);
-      for (let y = 0; y < tam; y++) {
-        for (let x = 0; x < tam; x++) {
-          const k = ((2 + y * 2 + 1) * grande.width + (2 + x * 2 + 1)) * 4;
-          const d = (y * tam + (espelho ? tam - 1 - x : x)) * 4;
-          for (let i = 0; i < 4; i++) img.data[d + i] = fonte[k + i];
-        }
-      }
-      ctx.putImageData(img, 0, 0);
-      return c;
+    const info = this.criaturas[especie], S = 22;
+    const espelhar = (c) => {
+      const e = document.createElement("canvas");
+      e.width = e.height = S;
+      const g = e.getContext("2d");
+      g.translate(S, 0); g.scale(-1, 1); g.drawImage(c, 0, 0);
+      return e;
     };
+    const q0 = spriteCriatura(especie, info, S, 0), q1 = spriteCriatura(especie, info, S, 1);
     let tom = 0;
     for (const ch of especie) tom = (tom * 31 + ch.charCodeAt(0)) % 1000;
-    const spr = { d: fazer(false), e: fazer(true), w: tam, h: tam, tom: 320 + tom * 0.6 - (info.estagio || 1) * 60 };
+    // o desenho olha para a esquerda: "d" (indo para a direita) é o espelhado
+    const spr = { d: espelhar(q0), e: q0, d1: espelhar(q1), e1: q1, w: S, h: S, tom: 320 + tom * 0.6 - (info.estagio || 1) * 60 };
     this.sprCriaturas.set(especie, spr);
     return spr;
   }
@@ -943,7 +932,8 @@ export class Ambiente {
     if (b.estado === "bebendo") dy = Math.floor(b.fase * 2) % 2;
     this.sombraChao(b.x, b.y, Math.ceil(spr.w * 0.35));
     const x = Math.round(b.x - spr.w / 2), y = Math.round(b.y - spr.h + 1 + dy);
-    this.blit(b.dir > 0 ? spr.d : spr.e, x, y, spr.w, spr.h);
+    const q = Math.floor(b.fase * 2.6) % 2; // chamas, faíscas e folhas mexendo
+    this.blit(b.dir > 0 ? (q ? spr.d1 : spr.d) : (q ? spr.e1 : spr.e), x, y, spr.w, spr.h);
     // na grama alta, o mato cobre os pés
     const ch = this.tileEm(b.x, b.y - 1);
     const cores = ch === "G" ? ["#4d9c41", "#8fd46a"] : ch === "F" ? ["#2b5a30", "#4f8c44"] : null;

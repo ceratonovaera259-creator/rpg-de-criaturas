@@ -69,16 +69,13 @@ canvas { image-rendering: pixelated; display: block; }
 .tipo-tag { padding: 1px 6px; border-radius: 3px; font-size: 11px; color: #111; font-weight: bold; text-transform: uppercase; }
 
 /* Batalha */
-#batalha { padding: 0; background: linear-gradient(#8cc7e8 0%, #cfe8c4 55%, #8fc477 55%); }
-#batalha.terreno-deserto { background: linear-gradient(#f2d38b 0%, #f7e3b0 55%, #dcbc72 55%); }
-#batalha.terreno-gelo { background: linear-gradient(#b9d7ee 0%, #eef6fb 55%, #d6e9f3 55%); }
-#batalha.terreno-vulcao { background: linear-gradient(#5a2a22 0%, #8a3b25 55%, #4a3029 55%); }
-#batalha.terreno-floresta { background: linear-gradient(#4f7f4a 0%, #7aa86a 55%, #3f6f3a 55%); }
-.arena { flex: 1; position: relative; }
+#batalha { padding: 0; background: #1e1a2b; }
+.arena { flex: 1; position: relative; overflow: hidden; }
+#fundo-batalha, #efeitos-batalha { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#efeitos-batalha { pointer-events: none; z-index: 2; }
 .lado { position: absolute; display: flex; align-items: center; gap: 10px; }
 .lado.inimigo { top: 40px; right: 60px; }
-.lado.jogador { bottom: 20px; left: 60px; }
-.lado.jogador .sprite { transform: scaleX(-1); }
+.lado.jogador { bottom: 30px; left: 60px; }
 .info { background: rgba(244, 240, 230, .95); color: #222; border: 3px solid #3b3550; border-radius: 6px; padding: 6px 10px; min-width: 280px; font-size: 17px; }
 .nome { font-weight: bold; }
 .barra { height: 8px; background: #555; border-radius: 4px; margin-top: 4px; overflow: hidden; }
