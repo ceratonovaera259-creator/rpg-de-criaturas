@@ -1,0 +1,15 @@
+{
+  "cores": {
+    "normal": "#a8a77a", "fogo": "#ee8130", "agua": "#6390f0", "planta": "#7ac74c",
+    "eletrico": "#f7d02c", "terra": "#b8873f", "gelo": "#96d9d6"
+  },
+  "efetividade": {
+    "fogo":     {"planta": 2, "gelo": 2, "agua": 0.5, "fogo": 0.5, "terra": 0.5},
+    "agua":     {"fogo": 2, "terra": 2, "agua": 0.5, "planta": 0.5},
+    "planta":   {"agua": 2, "terra": 2, "fogo": 0.5, "planta": 0.5},
+    "eletrico": {"agua": 2, "terra": 0, "planta": 0.5, "eletrico": 0.5},
+    "terra":    {"fogo": 2, "eletrico": 2, "planta": 0.5},
+    "gelo":     {"planta": 2, "terra": 2, "fogo": 0.5, "agua": 0.5, "gelo": 0.5},
+    "normal":   {}
+  }
+}

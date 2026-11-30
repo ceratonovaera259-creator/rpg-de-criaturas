@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>RPG de Criaturas</title>
+  <link rel="stylesheet" href="css/estilo.css">
+  <meta name="theme-color" content="#1e1a2b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icones/icone-192.png">
+  <link rel="apple-touch-icon" href="icones/icone-192.png">
+  <script>
+    window.RPG_LOCAL = true; // versão do celular: as regras rodam no aparelho
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+  </script>
+</head>
+<body>
+  <div id="jogo">
+    <canvas id="tela" width="960" height="720"></canvas>
+
+    <div id="hud" class="oculto">
+      <span id="hud-terreno"></span>
+      <span class="dica"><span class="so-teclado">Beta 2.0 · Setas/WASD: andar (duas juntas: diagonal) · T: time · B: bolsa · C: sobretudo · M: som</span><span class="so-toque">Beta 2.0</span> <span id="hud-som"></span></span>
+    </div>
+    <!-- Barras do Yanjiro (Beta 1.0: só o visual, ainda não descem) -->
+    <div id="barras" class="oculto">
+      <div class="barra-jog vida"><span class="icone">❤</span><span class="rotulo">Vida</span><div class="trilho"><div class="cheio"></div></div></div>
+      <div class="barra-jog fome"><span class="icone">🍖</span><span class="rotulo">Fome</span><div class="trilho"><div class="cheio"></div></div></div>
+      <div class="barra-jog sede"><span class="icone">💧</span><span class="rotulo">Sede</span><div class="trilho"><div class="cheio"></div></div></div>
+      <div class="barra-jog stamina"><span class="icone">⚡</span><span class="rotulo">Stamina</span><div class="trilho"><div class="cheio"></div></div></div>
+    </div>
+    <div id="faixa-regiao" class="oculto"></div>
+    <div id="aviso" class="oculto"></div>
+
+    <!-- Escolha da criatura inicial -->
+    <div id="escolha" class="tela-cheia oculto">
+      <h1>RPG de Criaturas</h1>
+      <p>Escolha sua primeira criatura:</p>
+      <div id="escolha-opcoes"></div>
+    </div>
+
+    <!-- Batalha -->
+    <div id="batalha" class="tela-cheia oculto">
+      <div class="arena">
+        <div class="lado inimigo">
+          <div class="info">
+            <div><span class="nome"></span> <span class="nivel"></span> <span class="tipo"></span></div>
+            <div class="barra"><div class="hp"></div></div>
+          </div>
+          <canvas class="sprite" width="168" height="168"></canvas>
+        </div>
+        <div class="lado jogador">
+          <canvas class="sprite" width="168" height="168"></canvas>
+          <div class="info">
+            <div><span class="nome"></span> <span class="nivel"></span> <span class="tipo"></span></div>
+            <div class="barra"><div class="hp"></div></div>
+            <div class="hp-texto"></div>
+            <div class="barra xp"><div class="xp-fill"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="painel">
+        <div id="msg-batalha"></div>
+        <div id="acoes"></div>
+      </div>
+    </div>
+
+    <!-- Aviso de atualização (aparece quando o servidor recebe uma versão nova) -->
+    <div id="atualizacao" class="tela-cheia oculto">
+      <div class="caixa-atualizacao">
+        <h2>🔄 Atualização disponível!</h2>
+        <p>O jogo vai passar por uma atualização. Novidades:</p>
+        <ul id="novidades"></ul>
+        <p class="dica">Seu time e suas criaturas continuam salvos.</p>
+        <button id="bt-atualizar" type="button">Atualizar jogo</button>
+      </div>
+    </div>
+
+    <!-- Bolsa Dimensional (tecla B): a fenda prateada é desenhada no canvas, as criaturas por cima -->
+    <div id="bolsa" class="oculto">
+      <canvas id="fenda" width="960" height="720"></canvas>
+      <div id="bolsa-conteudo" class="oculto">
+        <h2>Bolsa Dimensional</h2>
+        <p class="dica" id="bolsa-conta"></p>
+        <div id="bolsa-lista"></div>
+        <h3>Seu time</h3>
+        <div id="bolsa-time"></div>
+        <p id="bolsa-dica"></p>
+        <div id="bolsa-acoes"></div>
+        <button id="bolsa-fechar" type="button">Fechar <small class="so-teclado">(B ou Esc)</small></button>
+      </div>
+    </div>
+
+    <!-- Menu do time -->
+    <div id="menu-time" class="tela-cheia oculto">
+      <h2>Seu time</h2>
+      <div id="lista-time"></div>
+      <p class="dica"><span class="so-teclado">T ou Esc para fechar</span><span class="so-toque">Toque em T para fechar</span></p>
+    </div>
+  </div>
+
+  <!-- Controles de toque (só aparecem no celular/tablet) -->
+  <div id="toque">
+    <div id="analogico" aria-label="Andar"><div id="bolinha"></div></div>
+    <div id="botoes-toque">
+      <button id="bt-time" type="button">T<small>time</small></button>
+      <button id="bt-bolsa" type="button">B<small>bolsa</small></button>
+      <button id="bt-sobretudo" type="button">C<small>casaco</small></button>
+      <button id="bt-som" type="button">M<small>som</small></button>
+    </div>
+  </div>
+  <p id="vire-celular">Vire o celular de lado para jogar melhor 📱↻</p>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
