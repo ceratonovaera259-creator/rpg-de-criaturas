@@ -177,8 +177,11 @@ html.toque #barras { top: 40px; transform: scale(1.25); transform-origin: top le
 #analogico.segurando #bolinha { transition: none; border-color: #ffcf5c; }
 #botoes-toque {
   position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; gap: 10px; z-index: 10;
+  display: grid; grid-template-rows: repeat(4, auto); grid-auto-flow: column; gap: 10px; z-index: 10; direction: rtl;
 }
+#botoes-toque button { direction: ltr; }
+#botoes-toque button.oculto { display: flex !important; visibility: hidden; }
+#bt-falar.perto { background: rgba(255, 207, 92, .6); border-color: #ffcf5c; }
 #botoes-toque button {
   width: 58px; height: 58px; border-radius: 50%; font: inherit; font-size: 20px; font-weight: bold; line-height: 1;
   color: #f4f0e6; background: rgba(20, 18, 28, .55); border: 3px solid rgba(244, 240, 230, .4); touch-action: manipulation;
@@ -192,3 +195,53 @@ html.toque #barras { top: 40px; transform: scale(1.25); transform-origin: top le
     text-align: center; font-size: 14px; opacity: .75;
   }
 }
+
+/* ---------- Beta 3.0: nível do Yanjiro, diálogo, câmera e diário ---------- */
+#nivel-yanjiro { font-size: 12px; font-weight: bold; color: #ffe27a; text-shadow: 1px 1px 0 #000; margin-top: 2px; }
+.trilho-xp { width: 199px; height: 6px; margin-top: 2px; background: #0e0c14; border: 2px solid #4a4360; }
+.cheio-xp { height: 100%; width: 0; background: linear-gradient(#fff2a0, #f5c836); transition: width .4s; }
+
+#dialogo {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; min-height: 150px; z-index: 12; display: flex; gap: 12px;
+  padding: 10px 14px; background: rgba(28, 24, 40, .96); border: 4px solid #c8b8f0; border-radius: 8px; color: #f4f0e6;
+  box-shadow: 0 0 0 3px #1f1a24;
+}
+#retrato { image-rendering: pixelated; background: #3a3354; border: 3px solid #1f1a24; border-radius: 4px; flex: none; }
+.dialogo-corpo { flex: 1; display: flex; flex-direction: column; }
+#dialogo-nome { color: #ffcf5c; font-weight: bold; font-size: 17px; margin-bottom: 4px; }
+#dialogo-texto { font-size: 18px; line-height: 1.35; flex: 1; }
+#dialogo-lista { margin: 4px 0; padding-left: 20px; font-size: 15px; color: #c8f0c0; line-height: 1.4; }
+#dialogo-botoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+#dialogo-botoes button {
+  font: inherit; font-size: 16px; font-weight: bold; padding: 6px 16px; cursor: pointer; border-radius: 5px;
+  color: #1e1a2b; background: #e8e2f4; border: 3px solid #fff;
+}
+#dialogo-botoes button.principal { background: #ffcf5c; border-color: #fff3c4; }
+
+#flash { position: absolute; inset: 0; background: #fff; z-index: 13; pointer-events: none; animation: flash .45s ease-out both; }
+@keyframes flash { from { opacity: .95; } to { opacity: 0; } }
+#polaroide {
+  position: absolute; right: 16px; top: 54px; z-index: 13; padding: 6px 6px 22px; background: #f8f4ea; transform: rotate(4deg);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .5); color: #3a3040; font-size: 12px; text-align: center; pointer-events: none;
+  animation: polaroide 2.8s ease-in both;
+}
+#polaroide canvas { display: block; image-rendering: pixelated; border: 1px solid #c8c0b0; }
+#polaroide span { position: absolute; left: 0; right: 0; bottom: 4px; }
+@keyframes polaroide { 0% { opacity: 0; transform: translateY(-20px) rotate(8deg); } 12% { opacity: 1; transform: rotate(4deg); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(10px) rotate(2deg); } }
+
+#diario { z-index: 14; overflow-y: auto; }
+#diario h2 { margin: 0 0 6px; color: #ffcf5c; }
+#diario h3 { margin: 8px 0 6px; color: #c8b8f0; }
+#diario-yanjiro { font-size: 15px; }
+.diario-colunas { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; flex: 1; min-height: 0; }
+.diario-colunas > div { overflow-y: auto; }
+.missao { background: #2a2440; border: 2px solid #4a4268; border-radius: 6px; padding: 8px; margin-bottom: 8px; font-size: 14px; }
+.missao b { color: #ffe27a; }
+.missao.feita { opacity: .55; }
+.missao ul { margin: 4px 0 0; padding-left: 18px; }
+.item { display: flex; align-items: center; gap: 8px; background: #2a2440; border: 2px solid #4a4268; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 14px; }
+.item .ico { font-size: 20px; width: 24px; text-align: center; }
+.item .ico.bolinha { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #1f1a24; box-shadow: inset -3px -3px 0 rgba(0,0,0,.25), inset 2px 2px 0 rgba(255,255,255,.5); }
+.item small { display: block; opacity: .75; }
+.item button, .usar-em button { font: inherit; font-size: 12px; cursor: pointer; margin: 2px; }
+.usar-em { margin: -2px 0 8px 30px; font-size: 13px; }

@@ -390,6 +390,17 @@ const SONS = {
     this.tom(s, { f0: 1600, f1: 380, dur: 0.35, vol: 0.05, ataque: 0.02 });
     this.rajada(s, { em: 0.3, dur: 0.04, vol: 0.15, tipo: "highpass", f: 3000 });
   },
+  foto(s) { // obturador da câmera: clique-clac e o "vuuu" do flash carregando
+    this.rajada(s, { dur: 0.025, vol: 0.35, tipo: "highpass", f: 2200 });
+    this.rajada(s, { em: 0.07, dur: 0.03, vol: 0.25, tipo: "bandpass", f: 1400, q: 2 });
+    this.tom(s, { f0: 900, f1: 2600, em: 0.12, dur: 0.5, vol: 0.025, ataque: 0.1 });
+  },
+  fala(s) { // "blip" de cada fala dos moradores
+    this.tom(s, { tipo: "square", f0: 520, f1: 600, dur: 0.06, vol: 0.04 });
+  },
+  missao(s) { // missão nova ou concluída: arpejo curtinho
+    [523, 659, 784, 1047].forEach((f, i) => this.tom(s, { tipo: "triangle", f0: f, em: i * 0.09, dur: 0.22, vol: 0.09 }));
+  },
   fendaTroca(s) { // criatura atravessando a fenda
     this.tom(s, { f0: 900, f1: 1400, dur: 0.18, vol: 0.05, ataque: 0.01 });
     this.tom(s, { f0: 1400, f1: 900, em: 0.15, dur: 0.2, vol: 0.04, ataque: 0.01 });

@@ -869,6 +869,9 @@ export class Ambiente {
       if (!this.podeFicar(tipo, x, y)) continue;
       const tx = Math.floor(x / 16), ty = Math.floor(y / 16);
       const lista = enc.criaturas.filter((c) => this.criaturas[c.especie] && (!c.perto_agua || this.pertoDaAgua(tx, ty)));
+      // Beta 3.0: o Escorpião do Deserto só sai da toca enquanto a missão dele está ativa
+      const esc = this.escorpiao;
+      if (esc && esc.terrenos.includes(m.m.terrenos[ch]?.nome)) lista.push({ especie: esc.especie, peso: esc.peso });
       if (!lista.length) return;
       let r = rnd(lista.reduce((a, c) => a + c.peso, 0));
       const escolha = lista.find((c) => (r -= c.peso) < 0) || lista[0];
@@ -878,6 +881,31 @@ export class Ambiente {
       });
       return;
     }
+  }
+
+  // Beta 3.0 (câmera): o que dá para fotografar agora na tela.
+  // ref = o próprio bicho/lugar (para a mesma foto não contar duas vezes).
+  alvosNaTela() {
+    const c = this.m.cam, lista = [];
+    const naTela = (x, y) => x >= c.x && x <= c.x + c.w && y >= c.y + 8 && y <= c.y + c.h;
+    for (const b of this.bichos) {
+      if (b.a < 0.3 || !naTela(b.x, b.y)) continue;
+      const alvo = b.tipo.selvagem ? b.especie : b.nome;
+      if (alvo) lista.push({ alvo, ref: b });
+    }
+    const e = this.m.especiais;
+    if (e) {
+      for (const p of e.pedrasEsquilo) if (p.st?.presente && p.st.a > 0.5 && naTela(p.x, p.y)) lista.push({ alvo: "esquilo", ref: p });
+      for (const p of e.tocas) if (p.st?.fora && naTela(p.x, p.y)) lista.push({ alvo: "esquilo", ref: p });
+      for (const p of e.pedrasCobra) if (p.st && (p.st.estado === "fora" || p.st.estado === "saindo") && p.st.a > 0.5 && naTela(p.x, p.y)) lista.push({ alvo: "cobra", ref: p });
+      for (const p of e.ninhos) {
+        const s = p.st;
+        if (!s || s.estado === "dentro") continue;
+        const x = s.estado === "ninho" ? p.x : s.x, y = s.estado === "ninho" ? p.y : s.y;
+        if (naTela(x, y)) lista.push({ alvo: "picapau", ref: p });
+      }
+    }
+    return lista;
   }
 
   pertoDaAgua(tx, ty) { // a até 3 tiles de lago ou rio (o Gotalim só aparece no campo assim)
@@ -1018,6 +1046,7 @@ export class Ambiente {
   desenharLinha(linha, t) {
     const ctx = this.m.ctx;
     this.desenharFixos(linha, t);
+    this.moradores?.desenharLinha(linha, t);
     for (const b of this.bichos) {
       const tipo = b.tipo;
       if (tipo.voa || tipo.pula || Math.floor((b.y - 1) / 16) !== linha) continue;
@@ -1490,6 +1519,7 @@ export class Ambiente {
       this.m.px(x - 3, y - 4); this.m.px(x, y - 5); this.m.px(x + 3, y - 4);
     }
     this.desenharMiragem(t);
+    this.moradores?.desenharChao(t);
   }
 
   // ---------- Deserto: a miragem ----------

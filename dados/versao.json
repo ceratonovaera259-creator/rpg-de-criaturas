@@ -1,11 +1,11 @@
 {
- "versao": "2.0-parte12",
+ "versao": "3.0-parte1",
  "novidades": [
-  "Golpes animados: Jato d'Água sai como jato, Brasa joga bolas de fogo, Trovão cai do céu, Terremoto treme a tela...",
-  "Os bichos avançam nos golpes de contato e quem apanha balança.",
-  "Criaturas redesenhadas: cada uma tem o próprio desenho em pixel art, e elas se mexem (chamas, faíscas, bolhas).",
-  "Cenários de batalha novos: cada lugar tem o seu, animado (neve, chuva e raios, cachoeira, fogo, cristais...).",
-  "Movimento mais controlado: o Yanjiro não anda mais um quadrado a mais ao soltar, e um toque rápido só vira ele.",
-  "Analógico do celular mais firme: não fica pulando entre as direções."
+  "BETA 3.0: MISSÕES! Moradores novos nas vilas: Biólogo, Bióloga, Arqueólogo, Curandeiras e um Morador.",
+  "Quem tem missão tem um \"!\" em cima da cabeça. Chegue do lado e aperte E (ou o botão E) para conversar.",
+  "Câmera (tecla F ou botão 📷): fotografe esquilos, pica-paus, cobras, pinguins, criaturas... e a Sombra dos Picos!",
+  "9 missões na Vila do Musgo, na Vila Nevada e na Vila das Areias, com fósseis gigantes e o Escorpião do Deserto.",
+  "Diário (tecla J): suas missões, seus itens (essências, antídoto...) e o nível do Yanjiro, que agora ganha XP.",
+  "O Folhagudo agora aparece selvagem na Floresta Sombria (bem raro!)."
  ]
 }

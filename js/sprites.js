@@ -733,6 +733,33 @@ const MOLDES = {
       p.olho(4, 20, 1.3, { bravo: 1, iris: "#ffcc22" });
     },
   },
+  escorpiao: {
+    mats: (c) => ({ corpo: c, casca: misturar(c, "#4a2410", 0.45), barriga: creme(c, 0.35), ferrao: "#2a1418", veneno: ["#9aff4a", "luz"], escuro: "#2a1410" }),
+    desenhar(p, f) {
+      const seg = (u, v) => (Math.floor((u + v) * 0.55) % 2 ? -1 : 0);
+      // patinhas de trás (do outro lado do corpo)
+      for (const x of [14, 18, 22]) p.traco([[x, 26], [x + 2, 28.5], [x + 3.5, 31]], 1, "casca", 1);
+      // rabo segmentado subindo por cima das costas e o ferrão apontando para a frente
+      const z = f ? 0.6 : 0;
+      p.tubo([[25, 25], [29.5, 22], [30.5, 16], [28, 11], [23, 8.5 + z]], 2.6, 1.6, "corpo", { brilho: 1, padrao: (u, v) => (Math.floor(Math.hypot(u - 26, v - 17) * 0.9) % 2 ? -1 : 0) });
+      p.el(21.5, 8.6 + z, 2.6, 2.2, "casca", { brilho: 1 });
+      p.poli([[20, 8 + z], [16.5, 9.8 + z], [19.8, 10.4 + z]], "ferrao", { luz: 0.3 });
+      p.el(17, 9.8 + z, 0.7, 0.7, "veneno", { tom: f ? 4 : 3, semLinha: 1, garantir: 1 });
+      // corpo achatado
+      p.el(18, 25, 9.5, 4.6, "corpo", { brilho: 1, padrao: seg });
+      p.el(17, 27.6, 7, 1.6, "barriga", { semLinha: 1 });
+      for (const x of [12, 16, 20, 24]) p.traco([[x, 27], [x - 2, 29], [x - 2.5, 31]], 1.1, "casca", 2);
+      // pinças
+      for (const [y, s] of [[22, 1], [26.5, -1]]) {
+        p.tubo([[11, y + 0.5], [6.5, y - 0.5 * s], [4, y - 1.5 * s]], 1.4, 1.2, "corpo");
+        p.el(3, y - 2 * s, 2.8, 2, "casca", { brilho: 1, ang: -0.3 * s });
+        p.poli([[1, y - 2.4 * s], [-1.2, y - 3.6 * s], [0.2, y - 1.6 * s]], "casca");
+        p.poli([[1, y - 1.2 * s], [-1, y - 0.6 * s], [1.6, y - 0.4 * s]], "casca");
+      }
+      p.el(10, 24, 3.6, 3, "corpo", { brilho: 1 });
+      p.olho(9, 22.6, 1.1, { iris: "#ff3a2a", bravo: 1 }); p.olho(11.6, 22.4, 0.9, { iris: "#ff3a2a", bravo: 1 });
+    },
+  },
 };
 
 function moldeGenerico(c) { // espécie sem molde: bolinha simples, para não quebrar

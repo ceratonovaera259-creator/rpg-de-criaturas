@@ -24,15 +24,15 @@ const copia = (o) => JSON.parse(JSON.stringify(o));
 export class Motor {
   static async carregar(base = "") {
     const ler = async (nome) => (await fetch(`${base}dados/${nome}${nome === "versao.json" ? `?t=${Date.now()}` : ""}`, { cache: "no-cache" })).json();
-    const [criaturas, golpes, tipos, mapa, versao] = await Promise.all(
-      ["criaturas.json", "golpes.json", "tipos.json", "mapa.json", "versao.json"].map(ler));
-    return new Motor({ criaturas, golpes, tipos, mapa, versao });
+    const [criaturas, golpes, tipos, mapa, versao, missoes] = await Promise.all(
+      ["criaturas.json", "golpes.json", "tipos.json", "mapa.json", "versao.json", "missoes.json"].map(ler));
+    return new Motor({ criaturas, golpes, tipos, mapa, versao, missoes });
   }
 
   constructor(d) {
-    this.C = d.criaturas; this.G = d.golpes; this.T = d.tipos; this.M = d.mapa; this.V = d.versao;
+    this.C = d.criaturas; this.G = d.golpes; this.T = d.tipos; this.M = d.mapa; this.V = d.versao; this.MS = d.missoes;
     try { this.estado = JSON.parse(localStorage.getItem(CHAVE_SAVE)); } catch { this.estado = null; }
-    if (this.estado) this.ajustarAoMapa();
+    if (this.estado) { this.preparar(); this.ajustarAoMapa(); }
   }
 
   // ---------- Mapa ----------
@@ -123,13 +123,14 @@ export class Motor {
       jogador: j, terreno: this.terrenoEm(j.x, j.y).nome,
       time: e.time.map((c) => this.publica(c)), caixa: e.caixa.map((c) => this.publica(c)),
       batalha: b ? { ...b, inimigo: this.publica(b.inimigo) } : null,
+      ...this.publicoMissoes(),
     });
   }
   exigirJogo() { if (!this.estado) throw new ErroJogo("Nenhum jogo iniciado."); }
 
   // ---------- Rotas (as mesmas do servidor) ----------
   rota_dados() {
-    return copia({ criaturas: this.C, golpes: this.G, tipos: this.T, mapa: this.M, iniciais: INICIAIS, versao: this.V.versao });
+    return copia({ criaturas: this.C, golpes: this.G, tipos: this.T, mapa: this.M, iniciais: INICIAIS, missoes: this.MS, versao: this.V.versao });
   }
   rota_versao() { return copia(this.V); }
   rota_estado() { return { estado: this.publico() }; }
@@ -138,6 +139,7 @@ export class Motor {
     if (!INICIAIS.includes(inicial)) throw new ErroJogo("Criatura inicial inválida.");
     const [x, y] = this.M.inicio;
     this.estado = { jogador: { x, y, mapa: this.M.versao }, time: [this.novaCriatura(inicial, 5)], caixa: [], batalha: null };
+    this.preparar();
     this.salvar();
     return { estado: this.publico() };
   }
@@ -159,8 +161,9 @@ export class Motor {
       }
     }
     if (!andou) return { estado: this.publico(), eventos, moveu: false };
+    const visita = this.contarPassos(andou);
     this.salvar();
-    return { estado: this.publico(), eventos, moveu: true };
+    return { estado: this.publico(), eventos, moveu: true, visita };
   }
 
   rota_encontro({ especie, x, y }) {
@@ -179,6 +182,7 @@ export class Motor {
       }
       if (!perto) entrada = null; // (ex.: o Gotalim no campo só vive perto de lagos e rios)
     }
+    if (!entrada && t) entrada = this.encontroDeMissao(especie, t.nome);
     if (!entrada) throw new ErroJogo("Essa criatura não vive aqui.");
     if (!this.estado.time.some((c) => c.hp > 0)) throw new ErroJogo("Seu time está sem forças! Vá a um centro de cura.");
     const eventos = this.iniciarBatalha(entrada.especie, randint(entrada.min, entrada.max), t.nome);
@@ -234,6 +238,197 @@ export class Motor {
     this.salvar();
     return { estado: this.publico(), eventos: [evento] };
   }
+
+  // ---------- Beta 3.0: missões, câmera, itens e nível do Yanjiro (igual ao servidor/missoes.py) ----------
+  preparar() {
+    const e = this.estado;
+    e.missoes ??= {}; e.itens ??= {}; e.yanjiro ??= { xp: 0 }; e.conversas ??= {};
+  }
+  nivelYanjiro(xp) { return Math.floor(Math.sqrt(xp / 30)) + 1; }
+  xpDoNivel(n) { return 30 * (n - 1) ** 2; }
+  publicoMissoes() {
+    const e = this.estado, xp = e.yanjiro.xp, n = this.nivelYanjiro(xp);
+    return { missoes: e.missoes, itens: e.itens, yanjiro: { xp, nivel: n, xp_nivel: this.xpDoNivel(n), xp_proximo: this.xpDoNivel(n + 1) } };
+  }
+  nomeAlvo(alvo) {
+    const N = { esquilo: "Esquilo", picapau: "Pica-pau", cobra: "Cobra", pinguim: "Pinguim", vulto: "Sombra dos Picos", fossil: "Fóssil" };
+    return N[alvo] || this.C[alvo]?.nome || alvo;
+  }
+  quantas(especie) { return [...this.estado.time, ...this.estado.caixa].filter((c) => c.especie === especie).length; }
+  podeEntregar(m) {
+    const pedidas = {};
+    for (const o of m.objetivos) if (o.tipo === "entregar") pedidas[o.especie] = o.qtd;
+    const especies = Object.keys(pedidas);
+    if (!especies.length) return true;
+    if (especies.some((e) => this.quantas(e) < pedidas[e])) return false;
+    const sobra = { ...pedidas };
+    for (const c of this.estado.caixa) if (sobra[c.especie] > 0) sobra[c.especie]--;
+    const tirarDoTime = Object.values(sobra).reduce((a, b) => a + b, 0);
+    return this.estado.time.length - tirarDoTime >= 1;
+  }
+  fotosOk(m, reg) { return m.objetivos.every((o) => o.tipo !== "foto" || (reg.fotos?.[o.alvo] || 0) >= o.qtd); }
+  objetivosOk(m, reg) { return this.fotosOk(m, reg) && this.podeEntregar(m); }
+  progresso(m, reg) {
+    return m.objetivos.map((o) => o.tipo === "foto"
+      ? `📸 ${this.nomeAlvo(o.alvo)}: ${Math.min(o.qtd, reg.fotos?.[o.alvo] || 0)}/${o.qtd}`
+      : `🐾 ${this.C[o.especie].nome}: ${Math.min(o.qtd, this.quantas(o.especie))}/${o.qtd}`);
+  }
+  disponivel(m) {
+    const ms = this.estado.missoes;
+    if (ms[m.id]) return false;
+    return !m.requer || ms[m.requer]?.estado === "concluida";
+  }
+  perto(npcId) {
+    const npc = this.MS.npcs[npcId];
+    if (!npc) throw new ErroJogo("Não tem ninguém aqui.");
+    const j = this.estado.jogador;
+    if (Math.max(Math.abs(j.x - npc.x), Math.abs(j.y - npc.y)) > 2) throw new ErroJogo("Chegue mais perto para conversar.");
+    return npc;
+  }
+  ganhar(rec) {
+    const e = this.estado, linhas = [], xp = rec.xp || 0;
+    if (xp) {
+      const antes = this.nivelYanjiro(e.yanjiro.xp);
+      e.yanjiro.xp += xp;
+      linhas.push(`+${xp} XP para o Yanjiro`);
+      const depois = this.nivelYanjiro(e.yanjiro.xp);
+      if (depois > antes) linhas.push(`⭐ Yanjiro subiu para o nível ${depois}!`);
+    }
+    for (const [item, q] of Object.entries(rec.itens || {})) {
+      e.itens[item] = (e.itens[item] || 0) + q;
+      linhas.push(`Ganhou: ${this.MS.itens[item].nome} x${q}`);
+    }
+    return linhas;
+  }
+  concluir(m) {
+    const e = this.estado;
+    for (const o of m.objetivos) {
+      if (o.tipo !== "entregar") continue;
+      let falta = o.qtd;
+      for (const lista of [e.caixa, e.time]) {
+        for (let i = lista.length - 1; falta && i >= 0; i--) {
+          if (lista[i].especie === o.especie && !(lista === e.time && lista.length <= 1)) { lista.splice(i, 1); falta--; }
+        }
+      }
+    }
+    const linhas = [`✅ Missão concluída: ${m.titulo}`, ...this.ganhar(m.recompensa)];
+    e.missoes[m.id] = m.visita ? { estado: "esperando", passos: 0 } : { estado: "concluida" };
+    return linhas;
+  }
+  falar(npcId) {
+    const npc = this.perto(npcId), e = this.estado;
+    for (const m of this.MS.missoes) {
+      const reg = e.missoes[m.id];
+      if (!reg || reg.estado !== "ativa") continue;
+      const entrega = m.entrega || m.npc;
+      if (entrega === npcId) {
+        if (this.objetivosOk(m, reg)) return { npc: npcId, falas: m.fim, recompensa: this.concluir(m) };
+        const falas = [m.lembrete];
+        if (this.fotosOk(m, reg) && m.objetivos.every((o) => o.tipo !== "entregar" || this.quantas(o.especie) >= o.qtd))
+          falas.push("Mas você precisa ficar com pelo menos uma criatura no time! Pegue outra da bolsa antes de entregar.");
+        return { npc: npcId, falas, progresso: this.progresso(m, reg), titulo: m.titulo };
+      }
+      if (m.npc === npcId) return { npc: npcId, falas: [m.lembrete], progresso: this.progresso(m, reg), titulo: m.titulo };
+    }
+    for (const m of this.MS.missoes) {
+      if (m.npc === npcId && this.disponivel(m)) return { npc: npcId, falas: m.pedido, oferta: m.id, titulo: m.titulo, resumo: m.resumo };
+    }
+    const n = e.conversas[npcId] || 0;
+    e.conversas[npcId] = n + 1;
+    return { npc: npcId, falas: [npc.falas[n % npc.falas.length]] };
+  }
+  aceitar(mid) {
+    const m = this.MS.missoes.find((x) => x.id === mid), e = this.estado;
+    if (!m || !this.disponivel(m)) throw new ErroJogo("Essa missão não está disponível.");
+    this.perto(m.npc);
+    e.missoes[mid] = { estado: "ativa", fotos: {} };
+    const eventos = [`📜 Nova missão: ${m.titulo}`];
+    if (m.da_camera && !e.itens.camera) {
+      e.itens.camera = 1;
+      eventos.push("📷 Você ganhou uma Câmera! Aperte F (ou o botão 📷) para fotografar.");
+    }
+    return eventos;
+  }
+  foto(alvos) {
+    const e = this.estado;
+    if (!e.itens.camera) throw new ErroJogo("Você ainda não tem uma câmera.");
+    if (!Array.isArray(alvos)) throw new ErroJogo("Foto inválida.");
+    const eventos = [];
+    for (const alvo of alvos.slice(0, 30)) {
+      if (typeof alvo !== "string") continue;
+      const base = alvo.startsWith("fossil:") ? "fossil" : alvo;
+      for (const m of this.MS.missoes) {
+        const reg = e.missoes[m.id];
+        if (!reg || reg.estado !== "ativa") continue;
+        for (const o of m.objetivos) {
+          if (o.tipo !== "foto" || o.alvo !== base) continue;
+          const fotos = (reg.fotos ??= {});
+          if (base === "fossil") {
+            const marcados = (reg.fosseis ??= []);
+            if (marcados.includes(alvo) || marcados.length >= o.qtd) continue;
+            marcados.push(alvo);
+            fotos.fossil = marcados.length;
+            eventos.push(`📍 Fóssil fotografado e local marcado! (${marcados.length}/${o.qtd})`);
+          } else if ((fotos[base] || 0) < o.qtd) {
+            fotos[base] = (fotos[base] || 0) + 1;
+            eventos.push(`📸 Foto: ${this.nomeAlvo(base)}! (${fotos[base]}/${o.qtd})`);
+          }
+          if (this.objetivosOk(m, reg) && this.fotosOk(m, reg)) {
+            const quem = this.MS.npcs[m.entrega || m.npc];
+            eventos.push(`Fotos completas! Volte e fale com: ${quem.nome} (${quem.vila}).`);
+          }
+        }
+      }
+    }
+    return eventos;
+  }
+  contarPassos(n) {
+    const e = this.estado;
+    for (const m of this.MS.missoes) {
+      const reg = e.missoes[m.id];
+      if (!reg || reg.estado !== "esperando") continue;
+      reg.passos = (reg.passos || 0) + n;
+      const v = m.visita;
+      if (reg.passos >= v.passos) {
+        e.missoes[m.id] = { estado: "concluida" };
+        return { npc: v.npc, falas: v.falas, recompensa: this.ganhar({ itens: v.itens }), visita: true };
+      }
+    }
+    return null;
+  }
+  usarItem(item, indice) {
+    const e = this.estado;
+    if (e.batalha) throw new ErroJogo("Não dá para usar itens no meio da batalha (ainda).");
+    const info = this.MS.itens[item];
+    if (!info || !(e.itens[item] > 0)) throw new ErroJogo("Você não tem esse item.");
+    if (info.usar !== "criatura") throw new ErroJogo("Esse item não se usa assim.");
+    const c = e.time[parseInt(indice)];
+    if (!c) throw new ErroJogo("Criatura inválida.");
+    const hpMax = this.status(c).hp_max;
+    if (c.hp >= hpMax) throw new ErroJogo(`${this.nome(c)} já está com a vida cheia.`);
+    const antes = c.hp;
+    c.hp = Math.min(hpMax, c.hp + Math.max(1, Math.trunc(hpMax * (info.cura ?? 0.5))));
+    e.itens[item]--;
+    if (e.itens[item] <= 0) delete e.itens[item];
+    return [`${info.icone} ${this.nome(c)} recuperou ${c.hp - antes} de vida!`];
+  }
+  encontroDeMissao(especie, terreno) {
+    const s = this.MS.escorpiao;
+    if (especie !== s.especie || !s.terrenos.includes(terreno)) return null;
+    if (this.estado.missoes[s.missao]?.estado !== "ativa") return null;
+    return { especie, min: s.min, max: s.max };
+  }
+
+  rota_falar({ npc }) {
+    this.exigirJogo();
+    if (this.estado.batalha) throw new ErroJogo("Você está em batalha!");
+    const dialogo = this.falar(npc);
+    this.salvar();
+    return { estado: this.publico(), dialogo: copia(dialogo) };
+  }
+  rota_missao({ aceitar }) { this.exigirJogo(); const eventos = this.aceitar(aceitar); this.salvar(); return { estado: this.publico(), eventos }; }
+  rota_foto({ alvos }) { this.exigirJogo(); const eventos = this.foto(alvos); this.salvar(); return { estado: this.publico(), eventos }; }
+  rota_item(req) { this.exigirJogo(); const eventos = this.usarItem(req.usar, req.criatura); this.salvar(); return { estado: this.publico(), eventos }; }
 
   // ---------- Batalha ----------
   iniciarBatalha(especie, nivel, terreno) {

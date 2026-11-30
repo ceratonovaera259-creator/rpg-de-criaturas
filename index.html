@@ -23,7 +23,7 @@
 
     <div id="hud" class="oculto">
       <span id="hud-terreno"></span>
-      <span class="dica"><span class="so-teclado">Beta 2.0 · Setas/WASD: andar (duas juntas: diagonal) · T: time · B: bolsa · C: sobretudo · M: som</span><span class="so-toque">Beta 2.0</span> <span id="hud-som"></span></span>
+      <span class="dica"><span class="so-teclado">Beta 3.0 · Setas/WASD: andar · E: falar · F: foto · J: diário · T: time · B: bolsa · C: sobretudo · M: som</span><span class="so-toque">Beta 3.0</span> <span id="hud-som"></span></span>
     </div>
     <!-- Barras do Yanjiro (Beta 1.0: só o visual, ainda não descem) -->
     <div id="barras" class="oculto">
@@ -31,8 +31,33 @@
       <div class="barra-jog fome"><span class="icone">🍖</span><span class="rotulo">Fome</span><div class="trilho"><div class="cheio"></div></div></div>
       <div class="barra-jog sede"><span class="icone">💧</span><span class="rotulo">Sede</span><div class="trilho"><div class="cheio"></div></div></div>
       <div class="barra-jog stamina"><span class="icone">⚡</span><span class="rotulo">Stamina</span><div class="trilho"><div class="cheio"></div></div></div>
+      <div id="nivel-yanjiro">⭐ Yanjiro Nv <b>1</b><div class="trilho-xp"><div class="cheio-xp"></div></div></div>
     </div>
     <div id="faixa-regiao" class="oculto"></div>
+    <div id="flash" class="oculto"></div>
+    <div id="polaroide" class="oculto"><canvas width="160" height="120"></canvas><span></span></div>
+
+    <!-- Beta 3.0: conversa com os moradores -->
+    <div id="dialogo" class="oculto">
+      <canvas id="retrato" width="84" height="120"></canvas>
+      <div class="dialogo-corpo">
+        <div id="dialogo-nome"></div>
+        <div id="dialogo-texto"></div>
+        <ul id="dialogo-lista" class="oculto"></ul>
+        <div id="dialogo-botoes"></div>
+      </div>
+    </div>
+
+    <!-- Beta 3.0: diário (missões e itens) -->
+    <div id="diario" class="tela-cheia oculto">
+      <h2>📜 Diário do Yanjiro</h2>
+      <div id="diario-yanjiro"></div>
+      <div class="diario-colunas">
+        <div><h3>Missões</h3><div id="diario-missoes"></div></div>
+        <div><h3>Itens</h3><div id="diario-itens"></div></div>
+      </div>
+      <p class="dica"><span class="so-teclado">J ou Esc para fechar</span><span class="so-toque">Toque em J para fechar</span></p>
+    </div>
     <div id="aviso" class="oculto"></div>
 
     <!-- Escolha da criatura inicial -->
@@ -112,6 +137,9 @@
       <button id="bt-bolsa" type="button">B<small>bolsa</small></button>
       <button id="bt-sobretudo" type="button">C<small>casaco</small></button>
       <button id="bt-som" type="button">M<small>som</small></button>
+      <button id="bt-falar" type="button" class="extra">E<small>falar</small></button>
+      <button id="bt-foto" type="button" class="extra oculto">📷<small>foto</small></button>
+      <button id="bt-diario" type="button" class="extra">J<small>diário</small></button>
     </div>
   </div>
   <p id="vire-celular">Vire o celular de lado para jogar melhor 📱↻</p>

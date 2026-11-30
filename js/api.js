@@ -37,6 +37,10 @@ export const api = LOCAL ? {
   batalha: (corpo) => local("rota_batalha", corpo),
   lider: (indice) => local("rota_lider", { indice }),
   bolsa: (corpo) => local("rota_bolsa", corpo),
+  falar: (npc) => local("rota_falar", { npc }),
+  aceitar: (id) => local("rota_missao", { aceitar: id }),
+  foto: (alvos) => local("rota_foto", { alvos }),
+  usarItem: (usar, criatura) => local("rota_item", { usar, criatura }),
   // a versão publicada mais nova: lida da internet, sem cache (é assim que o app descobre a atualização)
   versao: async () => (await fetch(`dados/versao.json?t=${Date.now()}`, { cache: "no-store" })).json(),
 } : {
@@ -48,5 +52,9 @@ export const api = LOCAL ? {
   batalha: (corpo) => req("POST", "/api/batalha", corpo),
   lider: (indice) => req("POST", "/api/time/lider", { indice }),
   bolsa: (corpo) => req("POST", "/api/bolsa", corpo),
+  falar: (npc) => req("POST", "/api/falar", { npc }),
+  aceitar: (id) => req("POST", "/api/missao", { aceitar: id }),
+  foto: (alvos) => req("POST", "/api/foto", { alvos }),
+  usarItem: (usar, criatura) => req("POST", "/api/item", { usar, criatura }),
   versao: () => req("GET", "/api/versao"),
 };

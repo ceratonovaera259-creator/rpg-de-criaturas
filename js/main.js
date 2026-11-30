@@ -6,6 +6,7 @@ import { desenharCriatura } from "./sprites.js";
 import { Ambiente } from "./ambiente.js";
 import { Som } from "./som.js";
 import { BolsaDimensional } from "./bolsa.js";
+import { Moradores, desenharRetrato } from "./moradores.js";
 
 const $ = (id) => document.getElementById(id);
 { // o mundo é grande: avisa enquanto o chão é pintado
@@ -22,6 +23,8 @@ const mapa = new Mapa($("tela"), D.mapa);
 mapa.sobretudo = localStorage.getItem("rpg-sobretudo") === "1"; // só visual, fica lembrado
 mapa.ambiente = new Ambiente(mapa, som, D.criaturas);
 const batalha = new TelaBatalha(D, (novo) => aplicarEstado(novo));
+const moradores = new Moradores(mapa, D.missoes);
+mapa.ambiente.moradores = moradores;
 
 let estado = null;
 let ocupado = false;
@@ -52,6 +55,9 @@ function aplicarEstado(novo) {
   estado = novo;
   mapa.posicionar(novo.jogador.x, novo.jogador.y, longe);
   if (bolsa.aberta) bolsa.estado = novo;
+  moradores.estado = novo;
+  const esc = D.missoes.escorpiao;
+  mapa.ambiente.escorpiao = novo.missoes?.[esc.missao]?.estado === "ativa" ? esc : null;
   atualizarHud();
 }
 
@@ -61,6 +67,12 @@ function atualizarHud() {
   const regiao = mapa.ambiente.regiao;
   $("hud-terreno").textContent = `📍 ${regiao ? regiao + " · " : ""}${terrenoAqui()}`;
   $("hud-som").textContent = som.mudo ? "🔇" : "🔊";
+  const y = estado.yanjiro;
+  if (y) {
+    $("nivel-yanjiro").querySelector("b").textContent = y.nivel;
+    $("nivel-yanjiro").querySelector(".cheio-xp").style.width = `${(100 * (y.xp - y.xp_nivel)) / (y.xp_proximo - y.xp_nivel)}%`;
+  }
+  $("bt-foto").classList.toggle("oculto", !estado.itens?.camera);
 }
 
 // Faixa com o nome do lugar quando o jogador chega numa região nova
@@ -129,7 +141,7 @@ function tentarPasso() {
   const dir = dirToque || direcaoTeclado();
   const agora = performance.now();
   if (dir !== dirAntes) { dirAntes = dir; dirDesde = agora; }
-  if (!dir || ocupado || batalha.ativa || menuAberto || bolsa.aberta || !estado) return;
+  if (!dir || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto || !estado) return;
   const falta = Math.hypot(mapa.vis.x - mapa.pos.x, mapa.vis.y - mapa.pos.y);
   if (falta > QUASE_CHEGANDO) return; // termina o passo atual
   const [vx, vy] = VETOR[dir];
@@ -158,6 +170,7 @@ async function enviarPassos() {
     if (!pendentes.length && (j.x !== mapa.pos.x || j.y !== mapa.pos.y)) mapa.posicionar(j.x, j.y); // correção
     atualizarHud();
     if (r.eventos.length) avisar(r.eventos.join(" "));
+    if (r.visita) chegarVisita(r.visita);
   } catch (e) {
     avisar(e.message);
     pendentes.length = 0;
@@ -175,7 +188,7 @@ async function sincronizar() { // espera o servidor alcançar o que já foi anda
 // Batalha: começa quando o jogador encosta numa criatura selvagem do mapa
 let fimBatalha = 0, batalhaAntes = false;
 mapa.ambiente.aoEncostar = (b) => {
-  if (ocupado || batalha.ativa || menuAberto || bolsa.aberta || !estado || estado.batalha) return false;
+  if (ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto || !estado || estado.batalha) return false;
   if (performance.now() - fimBatalha < 1500) return false; // um respiro depois de cada batalha
   if (!estado.time.some((c) => c.hp > 0)) return false;   // time sem forças: elas só passam
   iniciarEncontro(b);
@@ -213,7 +226,7 @@ function alternarSobretudo() {
   avisar(mapa.sobretudo ? `Yanjiro vestiu o sobretudo (${tecla("C")} para tirar)` : `Yanjiro tirou o sobretudo (${tecla("C")} para vestir)`);
 }
 function alternarBolsa() {
-  if (!estado || batalha.ativa || menuAberto || estado.batalha) return;
+  if (!estado || batalha.ativa || menuAberto || conversa || diarioAberto || estado.batalha) return;
   if (bolsa.aberta) return bolsa.fechar();
   pararDirecoes();
   som.iniciar();
@@ -221,7 +234,7 @@ function alternarBolsa() {
   bolsa.abrir(estado);
 }
 function alternarTime() {
-  if (!estado || batalha.ativa || bolsa.aberta) return;
+  if (!estado || batalha.ativa || bolsa.aberta || conversa || diarioAberto) return;
   menuAberto ? fecharTime() : abrirTime();
 }
 
@@ -273,6 +286,9 @@ addEventListener("orientationchange", () => setTimeout(ajustarEscala, 200));
   pad.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 $("bt-time").onclick = alternarTime;
+$("bt-falar").onclick = () => { som.iniciar(); falar(); };
+$("bt-foto").onclick = () => { som.iniciar(); tirarFoto(); };
+$("bt-diario").onclick = () => { som.iniciar(); alternarDiario(); };
 $("bt-bolsa").onclick = alternarBolsa;
 $("bt-sobretudo").onclick = () => { if (!batalha.ativa) alternarSobretudo(); };
 $("bt-som").onclick = alternarSom;
@@ -280,6 +296,15 @@ addEventListener("keydown", (e) => {
   som.iniciar(); // o navegador só libera o som depois de uma tecla ou clique
   if ((e.key === "m" || e.key === "M") && !e.repeat) return alternarSom();
   if ((e.key === "c" || e.key === "C") && !e.repeat && !batalha.ativa) return alternarSobretudo();
+  if (conversa) { // conversando: E/Enter/Espaço avançam, Esc fecha
+    if (["e", "E", "Enter", " "].includes(e.key) && !e.repeat) { e.preventDefault(); botaoPrincipal(); }
+    else if (e.key === "Escape") fecharDialogo();
+    return;
+  }
+  if ((e.key === "e" || e.key === "E") && !e.repeat) return falar();
+  if ((e.key === "f" || e.key === "F") && !e.repeat) return tirarFoto();
+  if ((e.key === "j" || e.key === "J") && !e.repeat) return alternarDiario();
+  if (e.key === "Escape" && diarioAberto) return fecharDiario();
   const dir = TECLAS[e.key];
   if (dir) {
     e.preventDefault();
@@ -351,6 +376,200 @@ function fecharTime() {
   $("menu-time").classList.add("oculto");
 }
 
+// ---------- Beta 3.0: conversar com os moradores ----------
+let conversa = null; // { d: diálogo do servidor, i: fala atual, npc }
+async function falar() {
+  if (conversa) return botaoPrincipal();
+  if (!estado || ocupado || batalha.ativa || menuAberto || bolsa.aberta || diarioAberto) return;
+  const id = moradores.perto(mapa.pos);
+  if (!id) return avisar(`Não tem ninguém por perto. Chegue do lado de um morador e aperte ${tecla("E")}.`);
+  ocupado = true;
+  pararDirecoes();
+  try {
+    await sincronizar();
+    const r = await api.falar(id);
+    aplicarEstado(r.estado);
+    abrirDialogo(r.dialogo);
+  } catch (e) {
+    avisar(e.message);
+  } finally {
+    ocupado = false;
+  }
+}
+
+function abrirDialogo(d) {
+  pararDirecoes();
+  const npc = D.missoes.npcs[d.npc];
+  conversa = { d, i: 0, npc };
+  desenharRetrato($("retrato"), npc.visual);
+  $("dialogo-nome").textContent = `${npc.nome} · ${npc.vila}`;
+  $("dialogo").classList.remove("oculto");
+  $("faixa-regiao").classList.add("oculto");
+  if (d.recompensa?.length || d.oferta) som.tocar("missao", 0.8);
+  mostrarFala();
+}
+
+function mostrarFala() {
+  const { d, i } = conversa, ultima = i >= d.falas.length - 1;
+  som.tocar("fala", 0.7);
+  $("dialogo-texto").textContent = d.falas[i];
+  const lista = $("dialogo-lista"), botoes = $("dialogo-botoes");
+  let itens = [];
+  if (ultima && d.oferta) itens = [`📜 ${d.titulo}: ${d.resumo}`];
+  else if (ultima && d.recompensa) itens = d.recompensa;
+  else if (ultima && d.progresso) itens = [`📜 ${d.titulo}`, ...d.progresso];
+  lista.replaceChildren(...itens.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+  lista.classList.toggle("oculto", !itens.length);
+  botoes.innerHTML = "";
+  const botao = (texto, fn, principal) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = texto; b.onclick = fn;
+    if (principal) b.classList.add("principal");
+    botoes.appendChild(b);
+  };
+  if (!ultima) botao(`▶ Continuar${modoToque ? "" : " (E)"}`, avancarFala, true);
+  else if (d.oferta) {
+    botao("Agora não", fecharDialogo);
+    botao(`Aceitar missão${modoToque ? "" : " (E)"}`, () => aceitarMissao(d.oferta), true);
+  } else botao(`Fechar${modoToque ? "" : " (E)"}`, fecharDialogo, true);
+}
+function avancarFala() { conversa.i++; mostrarFala(); }
+function botaoPrincipal() { $("dialogo-botoes").querySelector(".principal")?.click(); }
+
+async function aceitarMissao(id) {
+  try {
+    const r = await api.aceitar(id);
+    aplicarEstado(r.estado);
+    fecharDialogo();
+    som.tocar("missao", 0.8);
+    avisar(r.eventos.join(" "));
+  } catch (e) {
+    avisar(e.message);
+  }
+}
+
+function fecharDialogo() {
+  conversa = null;
+  moradores.visitante = null;
+  $("dialogo").classList.add("oculto");
+}
+
+// alguém vem até o jogador (ex.: o Arqueólogo trazendo o antídoto)
+function chegarVisita(v) {
+  pendentes.length = 0;
+  const npc = D.missoes.npcs[v.npc], { x, y } = mapa.pos;
+  const lado = livre(x + 1, y) ? 1 : -1;
+  moradores.visitante = { npc: v.npc, visual: npc.visual, x: x + lado, y };
+  setTimeout(() => abrirDialogo(v), 350);
+}
+
+// ---------- Beta 3.0: câmera ----------
+const fotografados = new WeakSet(); // a mesma criatura/bicho só conta uma vez
+const NOME_ALVO = { esquilo: "Esquilo", picapau: "Pica-pau", cobra: "Cobra", pinguim: "Pinguim", vulto: "Sombra dos Picos" };
+const nomeAlvo = (a) => NOME_ALVO[a] || D.criaturas[a]?.nome || (a.startsWith("fossil") ? "Fóssil gigante" : a);
+let tirando = false;
+async function tirarFoto() {
+  if (!estado?.itens?.camera || tirando || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto) return;
+  tirando = true;
+  som.tocar("foto", 0.9);
+  const vistos = mapa.ambiente.alvosNaTela(), fosseis = moradores.fosseisPerto(mapa.pos);
+  // a foto (polaroide no canto da tela)
+  const pol = $("polaroide"), c = pol.querySelector("canvas"), g = c.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  g.drawImage($("tela"), 0, 0, 960, 720, 0, 0, c.width, c.height);
+  const nomes = [...new Set([...vistos.map((v) => nomeAlvo(v.alvo)), ...(fosseis.length ? ["Fóssil gigante"] : [])])];
+  pol.querySelector("span").textContent = nomes.length ? nomes.slice(0, 2).join(" e ") : "Só paisagem";
+  for (const id of ["flash", "polaroide"]) { const el = $(id); el.classList.add("oculto"); void el.offsetWidth; el.classList.remove("oculto"); }
+  setTimeout(() => $("flash").classList.add("oculto"), 500);
+  clearTimeout(tirarFoto.timer);
+  tirarFoto.timer = setTimeout(() => pol.classList.add("oculto"), 2800);
+  const novos = vistos.filter((v) => !fotografados.has(v.ref));
+  const alvos = [...novos.map((v) => v.alvo), ...fosseis];
+  try {
+    if (alvos.length) {
+      await sincronizar();
+      const r = await api.foto(alvos);
+      novos.forEach((v) => fotografados.add(v.ref));
+      aplicarEstado(r.estado);
+      if (r.eventos.length) { som.tocar("missao", 0.5); avisar(r.eventos.join(" ")); }
+    }
+  } catch (e) {
+    avisar(e.message);
+  } finally {
+    setTimeout(() => { tirando = false; }, 600);
+  }
+}
+
+// ---------- Beta 3.0: diário (missões e itens) ----------
+let diarioAberto = false;
+function alternarDiario() {
+  if (!estado || batalha.ativa || bolsa.aberta || menuAberto || conversa) return;
+  diarioAberto ? fecharDiario() : abrirDiario();
+}
+function fecharDiario() { diarioAberto = false; $("diario").classList.add("oculto"); }
+function abrirDiario() {
+  diarioAberto = true;
+  pararDirecoes();
+  const y = estado.yanjiro, M = D.missoes;
+  $("diario-yanjiro").innerHTML = `⭐ <b>Yanjiro</b> · Nível ${y.nivel} · XP ${y.xp - y.xp_nivel}/${y.xp_proximo - y.xp_nivel} para o próximo nível`;
+  const todos = [...estado.time, ...estado.caixa];
+  const linhaObj = (o, reg) => o.tipo === "foto"
+    ? `📸 ${nomeAlvo(o.alvo)}: ${Math.min(o.qtd, reg.fotos?.[o.alvo] || 0)}/${o.qtd}`
+    : `🐾 ${D.criaturas[o.especie].nome}: ${Math.min(o.qtd, todos.filter((c) => c.especie === o.especie).length)}/${o.qtd}`;
+  const ativas = [], feitas = [];
+  for (const m of M.missoes) {
+    const reg = estado.missoes[m.id];
+    if (!reg) continue;
+    const quem = M.npcs[m.entrega || m.npc];
+    if (reg.estado === "ativa") ativas.push(`<div class="missao"><b>${m.titulo}</b> <span class="dica">(${m.vila})</span><br>${m.resumo}
+      <ul>${m.objetivos.map((o) => `<li>${linhaObj(o, reg)}</li>`).join("")}</ul><span class="dica">Entregar para: ${quem.nome} (${quem.vila})</span></div>`);
+    else if (reg.estado === "esperando") ativas.push(`<div class="missao"><b>${m.titulo}</b><br>${M.npcs[m.visita.npc].nome} disse que vai te procurar quando terminar o estudo. Continue explorando!</div>`);
+    else feitas.push(`<div class="missao feita">✅ <b>${m.titulo}</b> <span class="dica">(${m.vila})</span></div>`);
+  }
+  $("diario-missoes").innerHTML = (ativas.join("") || `<p class="dica">Nenhuma missão agora. Converse com os moradores das vilas (${tecla("E")}): quem tem missão tem um "!" em cima da cabeça.</p>`) + feitas.join("");
+  const lista = $("diario-itens");
+  lista.innerHTML = "";
+  const itens = Object.entries(estado.itens || {});
+  if (!itens.length) lista.innerHTML = `<p class="dica">A bolsa de itens está vazia.</p>`;
+  for (const [id, q] of itens) {
+    const info = M.itens[id];
+    if (!info) continue;
+    const div = document.createElement("div");
+    div.className = "item";
+    const ico = info.cor ? `<span class="ico bolinha" style="background:${info.cor}"></span>` : `<span class="ico">${info.icone}</span>`;
+    div.innerHTML = `${ico}<div style="flex:1"><b>${info.nome}</b>${info.chave ? "" : ` x${q}`}<small>${info.desc}</small></div>`;
+    if (info.usar === "criatura") {
+      const b = document.createElement("button");
+      b.textContent = "Usar";
+      b.onclick = () => escolherCriaturaPara(id, div);
+      div.appendChild(b);
+    }
+    lista.appendChild(div);
+  }
+  $("diario").classList.remove("oculto");
+}
+function escolherCriaturaPara(item, div) {
+  div.nextElementSibling?.classList.contains("usar-em") && div.nextElementSibling.remove();
+  const box = document.createElement("div");
+  box.className = "usar-em";
+  box.textContent = "Usar em: ";
+  estado.time.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.textContent = `${c.nome} (${c.hp}/${c.hp_max})`;
+    b.disabled = c.hp >= c.hp_max;
+    b.onclick = async () => {
+      try {
+        const r = await api.usarItem(item, i);
+        aplicarEstado(r.estado);
+        avisar(r.eventos.join(" "));
+        abrirDiario();
+      } catch (e) { avisar(e.message); }
+    };
+    box.appendChild(b);
+  });
+  div.after(box);
+}
+
 // ---------- Início ----------
 function mostrarEscolha() {
   const opcoes = $("escolha-opcoes");
@@ -386,6 +605,8 @@ if (salvo) {
 
 // Botão "voltar" do celular (o APK chama isto): fecha o que estiver aberto; devolve false se não tinha nada
 window.voltarDoCelular = () => {
+  if (conversa) { fecharDialogo(); return true; }
+  if (diarioAberto) { fecharDiario(); return true; }
   if (bolsa.aberta) { bolsa.fechar(); return true; }
   if (menuAberto) { fecharTime(); return true; }
   if (batalha.ativa) return true; // na batalha o voltar não faz nada (para não sair sem querer)
@@ -424,7 +645,8 @@ function quadro(agora) {
   if (batalhaAntes && !batalha.ativa) fimBatalha = agora;
   batalhaAntes = batalha.ativa;
   vigiarRegiao(agora);
-  const semControle = !estado || batalha.ativa || bolsa.aberta || !$("atualizacao").classList.contains("oculto");
+  const semControle = !estado || batalha.ativa || bolsa.aberta || conversa || diarioAberto || !$("atualizacao").classList.contains("oculto");
+  $("bt-falar").classList.toggle("perto", !!(estado && moradores.perto(mapa.pos)));
   document.documentElement.classList.toggle("controles-off", semControle);
   if (semControle && dirToque) pararDirecoes();
   tentarPasso();

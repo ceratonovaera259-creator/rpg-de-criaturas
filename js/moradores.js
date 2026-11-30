@@ -1,0 +1,201 @@
+// Beta 3.0: moradores das vilas (quem dá as missões), os fósseis do deserto e o
+// "!"/"?" em cima da cabeça de quem tem missão. Tudo desenhado em pixel art (14×20).
+
+const T = 16;
+const BASE = [
+  "....KKKKKK....",
+  "...KHHHHHHK...",
+  "..KHHHHHHHHK..",
+  "..KHSSSSSSHK..",
+  "..KSSSSSSSSK..",
+  "..KSSKSSKSSK..",
+  "..KSSSSSSSSK..",
+  "...KSSMMSSK...",
+  "....KSSSSK....",
+  "..KKCCCCCCKK..",
+  ".KCCCCLLCCCCK.",
+  "KCKCCCLLCCCKCK",
+  "KCKCCCLLCCCKCK",
+  "KSKCCCCCCCCKSK",
+  ".K.KAAAAAAK.K.",
+  "...KPPPPPPK...",
+  "...KPPKKPPK...",
+  "...KPPKKPPK...",
+  "...KBBKKBBK...",
+  "....KK..KK....",
+];
+const troca = (linhas, mapa) => linhas.map((l, i) => mapa[i] ?? l);
+
+// cada morador: cores (letras do desenho) e linhas que mudam (chapéu, óculos, capuz...)
+const VISUAIS = {
+  biologo: {
+    cores: { H: "#6a4a2c", S: "#f1c9a5", C: "#5a8a3a", L: "#f0eee0", A: "#3a2a1a", P: "#b89a6a", B: "#4a3424", G: "#2a2a30", g: "#bfe0f0" },
+    linhas: { 0: "...KKKKKKKK...", 1: "..KHHHHHHHHK..", 4: "..KSGGGGGGSK..", 5: "..KSgKggKgSK.." },
+  },
+  biologa: {
+    cores: { H: "#c0503a", F: "#f4f0e6", S: "#e8b896", C: "#c0503a", L: "#3a2a2a", A: "#8a3020", P: "#3a3a4a", B: "#6a4a2c" },
+    linhas: { 0: "...KKKKKKKK...", 1: "..KFFFFFFFFK..", 2: ".KFHHHHHHHHFK.", 3: ".KFHSSSSSSHFK.", 4: "..KFSSSSSSFK..", 9: ".KKFFCCCCFFKK." },
+  },
+  arqueologo: {
+    cores: { T: "#a07a44", t: "#6a4a24", H: "#9a9a9a", S: "#d8a47a", C: "#c8b080", L: "#8a6a3a", A: "#5a3a1a", P: "#7a6a4a", B: "#4a3424" },
+    linhas: { 0: "...KKKKKKKK...", 1: "..KTTTTTTTTK..", 2: "KKttttttttttKK", 3: "..KHSSSSSSHK..", 7: "...KSHHHHSK..." },
+  },
+  curandeira: {
+    cores: { H: "#f2ece0", h: "#3a2418", S: "#c68a5e", C: "#f2ece0", L: "#c84a4a", A: "#c84a4a", P: "#e4ddcc", B: "#8a6a44" },
+    linhas: { 3: "..KHhSSSShHK..", 15: "..KPPPPPPPPK..", 16: "..KPPPPPPPPK..", 17: "..KPPPPPPPPK..", 18: "...KBBKKBBK..." },
+  },
+  morador: {
+    cores: { H: "#3a6ab0", R: "#e0e0f0", S: "#f1c9a5", C: "#7a5a3a", L: "#c83a3a", A: "#4a3424", P: "#3a3a4a", B: "#2a2a30" },
+    linhas: { 0: "......KK......", 1: "....KKRRKK....", 2: "..KHHHHHHHHK..", 8: "...KLLLLLLK...", 9: "..KKLLCCCCKK.." },
+  },
+};
+const PALETA_FIXA = { K: "#1f1a24", M: "#a04a4a", ".": null };
+
+const cacheSpr = new Map();
+function sprite(visual, piscando) {
+  const chave = visual + piscando;
+  if (cacheSpr.has(chave)) return cacheSpr.get(chave);
+  const v = VISUAIS[visual] || VISUAIS.morador;
+  let linhas = troca(BASE, v.linhas);
+  if (piscando) linhas = linhas.map((l, i) => (i === 5 ? l.replace(/(?<=[SGg])K(?=[SGg])/g, (m) => "S") : l));
+  const c = document.createElement("canvas");
+  c.width = 14; c.height = 20;
+  const g = c.getContext("2d");
+  linhas.forEach((l, y) => [...l].forEach((ch, x) => {
+    const cor = v.cores[ch] ?? PALETA_FIXA[ch];
+    if (!cor) return;
+    g.fillStyle = cor; g.fillRect(x, y, 1, 1);
+  }));
+  cacheSpr.set(chave, c);
+  return c;
+}
+
+// retrato grande para a caixa de diálogo
+export function desenharRetrato(canvas, visual) {
+  const g = canvas.getContext("2d");
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.imageSmoothingEnabled = false;
+  const e = Math.floor(Math.min(canvas.width / 14, canvas.height / 20));
+  g.drawImage(sprite(visual, false), Math.floor((canvas.width - 14 * e) / 2), Math.floor((canvas.height - 20 * e) / 2), 14 * e, 20 * e);
+}
+
+export class Moradores {
+  constructor(mapa, dados) {
+    this.m = mapa;
+    this.npcs = dados.npcs;
+    this.missoes = dados.missoes;
+    this.fosseis = dados.fosseis || [];
+    this.estado = null;
+    this.visitante = null; // quem vem até o jogador (ex.: o Arqueólogo com o antídoto)
+  }
+
+  // "!" = tem missão nova; "?" = dá para entregar; "…" = missão em andamento
+  marca(id) {
+    const e = this.estado;
+    if (!e) return null;
+    const ms = e.missoes || {};
+    let marca = null;
+    for (const m of this.missoes) {
+      const reg = ms[m.id];
+      if (reg?.estado === "ativa" && (m.entrega || m.npc) === id) {
+        if (this.pronta(m, reg)) return "?";
+        marca = "…";
+      }
+      if (!reg && m.npc === id && (!m.requer || ms[m.requer]?.estado === "concluida")) marca ??= "!";
+    }
+    return marca;
+  }
+  pronta(m, reg) {
+    const todos = [...this.estado.time, ...this.estado.caixa];
+    return m.objetivos.every((o) => o.tipo === "foto"
+      ? (reg.fotos?.[o.alvo] || 0) >= o.qtd
+      : todos.filter((c) => c.especie === o.especie).length >= o.qtd);
+  }
+
+  // morador a até 1 tile do jogador (para o botão de conversar)
+  perto(pos) {
+    let melhor = null, dm = Infinity;
+    for (const [id, n] of Object.entries(this.npcs)) {
+      const d = Math.max(Math.abs(n.x - pos.x), Math.abs(n.y - pos.y));
+      if (d <= 1 && d < dm) { dm = d; melhor = id; }
+    }
+    return melhor;
+  }
+
+  fosseisPerto(pos, raio = 4) {
+    return this.fosseis.map((f, i) => [f, i]).filter(([f]) => Math.hypot(f.x - pos.x, f.y - pos.y) <= raio).map(([, i]) => `fossil:${i}`);
+  }
+  marcado(i) {
+    const reg = this.estado?.missoes?.areias_fosseis;
+    return reg?.estado === "concluida" || reg?.fosseis?.includes(`fossil:${i}`);
+  }
+
+  desenharLinha(linha, t) {
+    // quem foi visitar o jogador não fica parado na vila ao mesmo tempo
+    const lista = Object.entries(this.npcs).filter(([id]) => id !== this.visitante?.npc).map(([id, n]) => ({ id, ...n }));
+    if (this.visitante) lista.push(this.visitante);
+    for (const n of lista) {
+      if (n.y !== linha) continue;
+      const x = n.x * T + 1, y = n.y * T + T - 20;
+      const piscando = Math.sin(t * 1.7 + n.x) > 0.97;
+      const ctx = this.m.ctx;
+      ctx.globalAlpha = 0.25; ctx.fillStyle = "#000"; this.m.px(x + 2, y + 19, 10, 2); ctx.globalAlpha = 1;
+      ctx.drawImage(sprite(n.visual, piscando), x * 3, y * 3, 14 * 3, 20 * 3);
+      const marca = n.id && this.marca(n.id);
+      if (marca) this.balao(x + 7, y - 4 + Math.round(Math.sin(t * 3) * 1), marca);
+    }
+  }
+  balao(cx, y, marca) {
+    const ctx = this.m.ctx, px = (a, b, w = 1, h = 1) => this.m.px(a, b, w, h);
+    const cor = marca === "!" ? "#ffd23a" : marca === "?" ? "#7aff8a" : "#c8c8d8";
+    ctx.fillStyle = "#1f1a24"; px(cx - 3, y - 8, 7, 9);
+    ctx.fillStyle = cor; px(cx - 2, y - 7, 5, 7);
+    ctx.fillStyle = "#1f1a24";
+    if (marca === "!") { px(cx, y - 6, 1, 3); px(cx, y - 2); }
+    else if (marca === "?") { px(cx - 1, y - 6, 3, 1); px(cx + 1, y - 5); px(cx, y - 4); px(cx, y - 2); }
+    else { px(cx - 1, y - 3); px(cx, y - 3); px(cx + 1, y - 3); }
+  }
+
+  // ---------- Fósseis gigantes saindo da areia ----------
+  desenharChao(t) {
+    const v = this.m.cam;
+    this.fosseis.forEach((f, i) => {
+      const cx = f.x * T + 8, cy = f.y * T + 10;
+      if (cx < v.x - 64 || cx > v.x + v.w + 64 || cy < v.y - 64 || cy > v.y + v.h + 64) return;
+      this.osso(f.tipo, cx, cy);
+      if (this.marcado(i)) this.bandeira(cx + 18, cy - 4, t);
+    });
+  }
+  osso(tipo, cx, cy) {
+    const ctx = this.m.ctx, px = (a, b, w = 1, h = 1) => this.m.px(Math.round(a), Math.round(b), w, h);
+    const OSSO = "#efe4c8", SOMBRA = "#b8a47e", FUNDO = "#c9a45e";
+    ctx.fillStyle = FUNDO; // areia remexida em volta
+    for (let dy = -7; dy <= 7; dy++) { const w = Math.round(30 * Math.sqrt(1 - (dy / 8) ** 2)); px(cx - w, cy + dy, w * 2, 1); }
+    if (tipo === "costelas") {
+      ctx.fillStyle = SOMBRA; px(cx - 22, cy + 1, 44, 2);
+      ctx.fillStyle = OSSO; px(cx - 22, cy, 44, 2);
+      for (let k = 0; k < 7; k++) {
+        const x = cx - 18 + k * 6, h = 12 - Math.abs(k - 3) * 2;
+        for (let s = 0; s < h; s++) { ctx.fillStyle = s === 0 ? SOMBRA : OSSO; px(x + Math.round(Math.sin((s / h) * 1.6) * 3), cy - s, 2, 1); }
+      }
+    } else if (tipo === "cranio") {
+      ctx.fillStyle = SOMBRA; px(cx - 14, cy - 6, 26, 10);
+      ctx.fillStyle = OSSO; px(cx - 13, cy - 8, 24, 10); px(cx - 18, cy - 4, 6, 6); px(cx + 9, cy - 3, 8, 4);
+      ctx.fillStyle = "#3a2a1a"; px(cx - 6, cy - 6, 4, 3); px(cx + 2, cy - 6, 3, 3); px(cx + 10, cy - 1, 6, 1);
+      ctx.fillStyle = OSSO; for (let k = 0; k < 4; k++) px(cx + 10 + k * 2, cy, 1, 2); // dentes
+      ctx.fillStyle = OSSO; for (let s = 0; s < 9; s++) px(cx - 12 - s, cy - 9 - Math.round(s * 0.6), 2, 1); // chifre
+    } else {
+      for (let k = 0; k < 11; k++) {
+        const x = cx - 26 + k * 5, y = cy + Math.round(Math.sin(k * 0.6) * 3);
+        ctx.fillStyle = SOMBRA; px(x, y + 1, 4, 3);
+        ctx.fillStyle = OSSO; px(x, y, 4, 3); px(x + 1, y - 3 - (k % 2) * 2, 2, 3);
+      }
+    }
+  }
+  bandeira(x, y, t) {
+    const ctx = this.m.ctx, px = (a, b, w = 1, h = 1) => this.m.px(Math.round(a), Math.round(b), w, h);
+    ctx.fillStyle = "#5a3a1a"; px(x, y - 14, 1, 15);
+    const o = Math.floor(t * 4) % 2;
+    ctx.fillStyle = "#e03a3a"; px(x + 1, y - 14, 6, 2); px(x + 1, y - 12, 5 + o, 2); px(x + 1, y - 10, 4, 1);
+  }
+}

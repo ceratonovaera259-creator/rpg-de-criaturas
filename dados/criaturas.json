@@ -96,5 +96,9 @@
     "evolucoes": [{"para": "vulcanor", "nivel": 26}]},
   "vulcanor": {"nome": "Vulcanor", "tipo": "fogo", "cor": "#b3260b", "estagio": 2,
     "base": {"hp": 70, "ataque": 95, "defesa": 75, "velocidade": 70}, "xp_base": 175,
-    "aprende": [[1, "lanca_chamas"], [30, "pedrada"], [38, "erupcao"]]}
+    "aprende": [[1, "lanca_chamas"], [30, "pedrada"], [38, "erupcao"]]},
+
+  "escorpiao": {"nome": "Escorpião", "tipo": "terra", "cor": "#c07a3a", "estagio": 2, "so_missao": true,
+    "base": {"hp": 60, "ataque": 85, "defesa": 85, "velocidade": 65}, "xp_base": 160,
+    "aprende": [[1, "arranhao"], [1, "pedrada"], [8, "mordida"], [12, "deslizamento"]]}
 }
