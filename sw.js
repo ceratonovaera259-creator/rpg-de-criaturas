@@ -13,8 +13,12 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  // arquivos do próprio jogo: pede sempre a versão mais nova (o "?_=" fura a cópia guardada pelo GitHub)
+  const url = new URL(e.request.url);
+  const doJogo = url.origin === location.origin;
+  if (doJogo) url.searchParams.set("_", Date.now());
   e.respondWith(
-    fetch(e.request, { cache: "no-cache" })
+    fetch(doJogo ? url.href : e.request, { cache: "no-store" })
       .then((r) => {
         if (r.ok && new URL(e.request.url).origin === location.origin) {
           const copia = r.clone();

@@ -23,7 +23,7 @@ const copia = (o) => JSON.parse(JSON.stringify(o));
 
 export class Motor {
   static async carregar(base = "") {
-    const ler = async (nome) => (await fetch(`${base}dados/${nome}`, { cache: "no-cache" })).json();
+    const ler = async (nome) => (await fetch(`${base}dados/${nome}${nome === "versao.json" ? `?t=${Date.now()}` : ""}`, { cache: "no-cache" })).json();
     const [criaturas, golpes, tipos, mapa, versao] = await Promise.all(
       ["criaturas.json", "golpes.json", "tipos.json", "mapa.json", "versao.json"].map(ler));
     return new Motor({ criaturas, golpes, tipos, mapa, versao });
