@@ -54,6 +54,70 @@ function criarSombra(spr) { // silhueta escura do sprite (para os bichos voando)
 
 // ---------- Sprites dos bichos (virados para a direita) ----------
 const ARTE = {
+  // ---------- Parte 13: bichos do deserto ----------
+  camelo: [[
+    "............KKK..",
+    "...........KcceK.",
+    "...........KcccKK",
+    "....KKK....KcK...",
+    "...KcccK...KcK...",
+    "..KccccccKKccK...",
+    ".KccccccccccccK..",
+    "KtcccccccccccsK..",
+    "K.KsccccccccsK...",
+    "...KsKKKKKKsK....",
+    "...KcK....KcK....",
+    "...KcK....KcK....",
+    "...KcK....KcK....",
+    "...KKK....KKK....",
+  ], { K: "#4a3018", c: "#c89a5a", s: "#9a7038", t: "#7a5428", e: "#000000" }],
+  cavalo: [[
+    "............KK..",
+    "...........KhhK.",
+    "..........KMhheK",
+    "..........KMhhhK",
+    "...KKKKKKKMhKKK.",
+    "..KhhhhhhhhhK...",
+    ".KhhhhhhhhhhK...",
+    "MKhhhhhhhhhsK...",
+    "M.KshhhhhhsK....",
+    "M..KhK..KhK.....",
+    "...KhK..KhK.....",
+    "...KhK..KhK.....",
+    "...KKK..KKK.....",
+  ], { K: "#2a1a0e", h: "#a8642a", s: "#7a4418", M: "#2a1a10", e: "#000000" }],
+  avestruz: [[
+    "........KK..",
+    ".......KggK.",
+    ".......KgeKy",
+    "........KgK.",
+    "........KgK.",
+    "........KgK.",
+    "...KKKKKKgK.",
+    "..KbbbbbbbK.",
+    ".KbbbbbbbbK.",
+    "KwbbbbbbbK..",
+    ".KwbbbbbK...",
+    "...KpKKpK...",
+    "...KpK.KpK..",
+    "...KpK..KpK.",
+    "..KKK...KKK.",
+  ], { K: "#1a1410", b: "#2a2420", w: "#f0ece0", g: "#c8a8a0", p: "#d89a8a", y: "#e8b070", e: "#000000" }],
+  ema: [[
+    "......KK..",
+    ".....KggK.",
+    ".....KgeKy",
+    "......KgK.",
+    "......KgK.",
+    "..KKKKKgK.",
+    ".KbbbbbbK.",
+    "KbbbbbbbK.",
+    ".KbbbbbK..",
+    "..KpKKpK..",
+    "..KpK.KpK.",
+    ".KKK..KKK.",
+  ], { K: "#2a2218", b: "#8a7e6a", g: "#a89a84", p: "#9a8a6a", y: "#d8a860", e: "#000000" }],
+
   coelho: [[
     "........KK...",
     ".......KwpK..",
@@ -302,6 +366,10 @@ const ARTE = {
   ], { K: "#1a1f2c" }],
 };
 
+// Grazius (o lagarto venenoso do deserto): do amarelo ao vermelho; roxo e azul são raros
+const GRAZIUS = [["...........KKKK.", "KK.....KKKKggggK", ".KKKKKKgGgGgGgeK", "...KKgGgGgGgKKK.", "....KgK....KgK..", "....KK.....KK..."], ["...........KKKK.", "KK.....KKKKggggK", ".KKKKKKgGgGgGgeK", "...KKgGgGgGgKKK.", "...KgK......KgK.", "...KK.......KK.."]];
+const CORES_GRAZIUS = [["#e8c040", "#4a2a12"], ["#e88a30", "#3a2010"], ["#d83a2a", "#2a1210"], ["#8a4ad8", "#f0d040"], ["#3a8ae8", "#f0e0a0"]];
+
 const CORES_BORBOLETA = [["#ffd84a", "#e8a020"], ["#ffffff", "#c8d0e0"], ["#ff9a4a", "#c85a1a"], ["#8ab8ff", "#4a70d0"], ["#ff9ad0", "#d05a9a"]];
 
 function criarSprites() {
@@ -313,6 +381,7 @@ function criarSprites() {
   ]);
   for (const n of ["passaroA", "passaroM", "passaroB", "abutre", "abutreB", "morcegoA", "morcegoB"]) s[n].sombra = criarSombra(s[n]);
   s.nuvens = [0, 1, 2, 3].map(criarNuvem);
+  s.grazius = CORES_GRAZIUS.map(([g, G]) => GRAZIUS.map((l) => criarSprite(l, { K: "#1a0e06", g, G, e: "#000000" })));
   return s;
 }
 
@@ -374,6 +443,12 @@ const TIPOS = {
   abutre: { bioma: "deserto", max: 1, voa: "circula", raro: 0.15, som: "abutre" },
   morcego: { bioma: "vulcao", max: 3, habitat: "VL", voa: "morcego", som: "morcego" },
   rolo: { bioma: "deserto", max: 1, rola: true, raro: 0.12 },
+  // Parte 13: bichos novos do Deserto Dourado e do Mar de Dunas (só enfeite por enquanto)
+  camelo: { bioma: "deserto", max: 2, habitat: "Dd.", vel: 9, fuga: 22, foge: 2.2, anda: "trota", raro: 0.5 },
+  cavalo: { bioma: "deserto", max: 2, habitat: "Dd.", vel: 20, fuga: 80, foge: 3.6, anda: "trota", raro: 0.35, som: "cervo" },
+  avestruz: { bioma: "deserto", max: 2, habitat: "Dd.", vel: 26, fuga: 95, foge: 3.6, anda: "corre", raro: 0.45 },
+  ema: { bioma: "deserto", max: 3, habitat: "Dd.", vel: 24, fuga: 85, foge: 3.2, anda: "corre", raro: 0.45 },
+  grazius: { bioma: "deserto", max: 2, habitat: "Dd", vel: 12, fuga: 46, foge: 2.6, anda: "corre", toca: true, som: "sibilo" },
 };
 
 export class Ambiente {
@@ -395,6 +470,62 @@ export class Ambiente {
     const W = mapa.m.largura * 16, H = mapa.m.altura * 16;
     this.nuvens = Array.from({ length: 14 }, (_, i) => ({ x: rnd(W), y: rnd(H), v: rnd(3, 6), spr: i % 4 }));
     this.sob = new Sobrenatural(this); // seres das terras novas (Parte 9)
+    this.tormenta = { k: 0, alvo: 0, timer: rnd(35, 70), dur: 0 }; // Parte 13: tempestade de areia
+    this.redemoinhos = [];
+    this.relogioRedemoinho = rnd(6, 15);
+  }
+
+  // Redemoinhos de poeira andando sozinhos pela areia
+  atualizarRedemoinhos(dt) {
+    this.relogioRedemoinho -= dt;
+    if (this.relogioRedemoinho <= 0) {
+      this.relogioRedemoinho = rnd(8, 20);
+      const v = this.vista;
+      if (this.pesos.deserto > 0.5 && this.redemoinhos.length < 2) {
+        for (let i = 0; i < 8; i++) {
+          const x = rnd(v.x0 + 30, v.x1 - 30), y = rnd(v.y0 + 30, v.y1 - 20);
+          if (!"Dd".includes(this.tileEm(x, y)) || Math.hypot(x - this.jx, y - this.jy) < 50) continue;
+          this.redemoinhos.push({ x, y, vx: rnd(-14, 14), vy: rnd(-6, 6), vida: 0, max: rnd(7, 13), fase: rnd(10) });
+          break;
+        }
+      }
+    }
+    this.redemoinhos = this.redemoinhos.filter((r) => {
+      r.vida += dt; r.fase += dt;
+      r.x += (r.vx + Math.sin(r.fase * 0.9) * 10) * dt; r.y += (r.vy + Math.cos(r.fase * 0.7) * 5) * dt;
+      if (Math.random() < dt * 6) this.particulas.push(this.novaParticula("poeira", { x0: r.x - 4, x1: r.x + 4, y0: r.y - 2, y1: r.y }));
+      return r.vida < r.max && "Dd.".includes(this.tileEm(r.x, r.y));
+    });
+  }
+
+  desenharRedemoinhos(t) {
+    const ctx = this.m.ctx;
+    for (const r of this.redemoinhos) {
+      const a = Math.min(1, r.vida, r.max - r.vida);
+      for (let j = 0; j < 20; j++) { // funil: estreito embaixo, largo em cima, girando
+        const raio = 1.5 + j * 0.6, y = r.y - j * 1.6, cx = r.x + Math.sin(r.fase * 2 + j * 0.25) * j * 0.25;
+        for (let q = 0; q < 4; q++) {
+          const ang = r.fase * 9 - j * 0.45 + q * 1.5708, frente = Math.sin(ang) > 0;
+          ctx.fillStyle = frente ? `rgba(252,240,214,${(a * 0.9).toFixed(2)})` : `rgba(140,98,50,${(a * 0.7).toFixed(2)})`;
+          this.m.px(Math.round(cx + Math.cos(ang) * raio), Math.round(y), 2, 1);
+        }
+      }
+      ctx.fillStyle = `rgba(0,0,0,${(a * 0.12).toFixed(2)})`; this.m.px(Math.round(r.x - 4), Math.round(r.y), 8, 2);
+    }
+  }
+
+  // Tempestade de areia: de vez em quando, no deserto, o vento levanta a areia e cobre tudo
+  atualizarTormenta(dt) {
+    const tm = this.tormenta, noDeserto = this.pesos.deserto > 0.45;
+    if (tm.alvo) {
+      tm.dur -= dt;
+      if (tm.dur <= 0 || !noDeserto) { tm.alvo = 0; tm.timer = rnd(70, 150); }
+    } else if (noDeserto) {
+      tm.timer -= dt;
+      if (tm.timer <= 0) { tm.alvo = 1; tm.dur = rnd(18, 30); }
+    }
+    tm.k += ((tm.alvo && noDeserto ? 1 : 0) - tm.k) * Math.min(1, dt * (tm.alvo ? 0.35 : 0.6));
+    if (tm.k < 0.002) tm.k = 0;
   }
 
   // ---------- Atualização ----------
@@ -402,7 +533,9 @@ export class Ambiente {
     const m = this.m;
     this.calcularPesos();
     for (const a of AMBIENTES) this.pesos[a] += (this.alvo[a] - this.pesos[a]) * Math.min(1, dt * 1.5);
-    this.som?.ambiente(this.pesos, dt);
+    this.atualizarTormenta(dt);
+    this.atualizarRedemoinhos(dt);
+    this.som?.ambiente(this.tormenta.k ? { ...this.pesos, tormenta: this.tormenta.k } : this.pesos, dt);
 
     this.jx = m.vis.x * 16 + 8; this.jy = m.vis.y * 16 + 13;
     const c = m.cam; // câmera em pixels de arte
@@ -451,7 +584,7 @@ export class Ambiente {
     // nas terras novas, as zonas seguem o chão (não cabem numa elipse); lugares pequenos ainda valem
     const zona = this.sob?.zonaEm(x * 16 + 8, y * 16 + 8);
     const ZONAS = { espiritual: "Floresta Espiritual", trilhas: "Trilhas Demoníacas", desfiladeiro: "Desfiladeiro Demoníaco", reino: "Reino Infernal",
-      selva: "Selva das Cachoeiras", planalto: "Planalto das Tempestades", pedra: "Rochedos de Cristal", fogo: "Campos de Chamas", dunas: "Mar de Dunas" };
+      selva: "Selva das Cachoeiras", planalto: "Planalto das Tempestades", pedra: "Rochedos de Cristal", fogo: "Campos de Chamas", dunas: "Mar de Dunas", deserto: "Deserto Dourado" };
     for (const r of this.m.m.regioes || []) {
       if (zona && (r.rx > 28 || Object.values(ZONAS).includes(r.nome))) continue;
       // dentro de mais de uma região, vale a menor (a vila ganha da floresta em volta dela)
@@ -477,6 +610,7 @@ export class Ambiente {
     const v = this.vista;
     if (tipo.voa === "bando") return this.criarBando(nome, tipo);
     if (tipo.rola) return this.criarRolo(nome);
+    if (tipo.toca) return this.criarGrazius(nome, tipo);
     for (let tentativa = 0; tentativa < 12; tentativa++) {
       let x = rnd(v.x0 + 24, v.x1 - 24), y = rnd(v.y0 + 24, v.y1 - 24);
       if (lago && (tipo.soLago || Math.random() < 0.6)) [x, y] = this.pontoNoLago(rnd(1.1, 1.9)); // perto da água
@@ -516,6 +650,32 @@ export class Ambiente {
       this.bichos.push({ nome, tipo: TIPOS[nome], x: v.x0 - 4, y, vx: rnd(28, 40), a: 1, fase: 0, dir: 1, vida: 0 });
       return;
     }
+  }
+
+  // ---------- Parte 13: tocas dos grazius no meio da areia ----------
+  ehToca(tx, ty) {
+    if (!"Dd".includes(this.m.tile(tx, ty)) || hash2(tx, ty, 777) > 0.012) return false;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!"Dd".includes(this.m.tile(tx + dx, ty + dy))) return false;
+    return true;
+  }
+  tocasNaVista() {
+    const v = this.vista, lista = [];
+    for (let ty = Math.floor(v.y0 / 16); ty <= v.y1 / 16; ty++) {
+      for (let tx = Math.floor(v.x0 / 16); tx <= v.x1 / 16; tx++) if (this.ehToca(tx, ty)) lista.push({ x: tx * 16 + 8, y: ty * 16 + 10 });
+    }
+    return lista;
+  }
+  criarGrazius(nome, tipo) {
+    const tocas = this.tocasNaVista().filter((t) => Math.hypot(t.x - this.jx, t.y - this.jy) > 48);
+    if (!tocas.length) return;
+    const toca = escolher(tocas);
+    const r = Math.random(), cor = r < 0.04 ? 4 : r < 0.1 ? 3 : r < 0.42 ? 0 : r < 0.72 ? 1 : 2; // roxo e azul são raros
+    this.bichos.push({ nome, tipo, x: toca.x, y: toca.y, dir: Math.random() < 0.5 ? 1 : -1, a: 1, fase: rnd(10), estado: "saindo", timer: 1.2, vida: 0, cor, toca });
+  }
+  tocaMaisPerto(b) {
+    let melhor = null, dm = 110;
+    for (const t of this.tocasNaVista()) { const d = Math.hypot(t.x - b.x, t.y - b.y); if (d < dm) { dm = d; melhor = t; } }
+    return melhor;
   }
 
   tileEm(x, y) { return this.m.tile(Math.floor(x / 16), Math.floor(y / 16)); }
@@ -628,6 +788,18 @@ export class Ambiente {
     }
     if (tipo.voa === "morcego") return this.morcego(b, dt);
 
+    if (tipo.toca) { // grazius: sai devagar da toca e, assustado, volta correndo para a toca mais perto
+      if (b.estado === "saindo" || b.estado === "entrando") {
+        b.timer -= dt;
+        if (b.timer <= 0) { if (b.estado === "entrando") return false; b.estado = "parado"; b.timer = rnd(0.5, 2); }
+        return true;
+      }
+      if (b.estado === "fugindo" && Math.hypot(b.ax - b.x, b.ay - b.y) < 2 && b.paraToca) { b.estado = "entrando"; b.timer = 0.6; return true; }
+      if (b.estado !== "fugindo" && Math.hypot(b.x - this.jx, b.y - this.jy) < tipo.foge * 16) {
+        const t2 = this.tocaMaisPerto(b);
+        if (t2) { Object.assign(b, { estado: "fugindo", ax: t2.x, ay: t2.y, paraToca: true }); this.somDe("sibilo", b.x, b.y, 0.7); return true; }
+      }
+    }
     // Terrestres e patos: parado → anda até um ponto → parado... e fogem do jogador
     const dj = Math.hypot(b.x - this.jx, b.y - this.jy);
     if (tipo.foge && dj < tipo.foge * 16 && b.estado !== "fugindo") {
@@ -992,6 +1164,7 @@ export class Ambiente {
       folha: 9 * p.floresta,
       vagalume: 16 * p.floresta,
       poeira: 24 * p.deserto,
+      areia: 260 * this.tormenta.k,
       semente: 7 * p.campo,
     };
     const conta = {};
@@ -1007,6 +1180,7 @@ export class Ambiente {
         case "folha": q.x += (Math.sin(t * 2 + q.s * 6) * 14 + 4) * dt; q.y += 9 * dt; break;
         case "vagalume": q.x += Math.sin(t * 0.8 + q.s * 9) * 6 * dt; q.y += Math.cos(t * 0.7 + q.s * 5) * 5 * dt; break;
         case "poeira": q.x += q.vx * dt; q.y += Math.sin(t * 3 + q.s * 6) * 3 * dt; break;
+        case "areia": q.x += q.vx * dt; q.y += (q.vy + Math.sin(t * 5 + q.s * 9) * 14) * dt; break;
         case "semente": q.x += (7 + Math.sin(t + q.s * 6) * 3) * dt; q.y += Math.sin(t * 0.8 + q.s * 9) * 4 * dt; break;
         case "gota": q.x += q.vx * dt; q.vy += 90 * dt; q.y += q.vy * dt; break;
         case "vapor": q.x += (q.vx + Math.sin(t * 1.5 + q.s * 6) * 3) * dt; q.y += q.vy * dt; q.vy *= 1 - dt * 0.5; q.r += dt * 1.5; break;
@@ -1023,6 +1197,7 @@ export class Ambiente {
       case "folha": Object.assign(q, { cor: escolher(["#d08a2a", "#e0a838", "#b8562a", "#8ec04a"]), max: rnd(4, 7) }); break;
       case "vagalume": q.max = rnd(4, 8); break;
       case "poeira": Object.assign(q, { vx: rnd(60, 90), len: Math.floor(rnd(3, 8)), max: rnd(0.8, 1.6) }); break;
+      case "areia": Object.assign(q, { vx: rnd(170, 260), vy: rnd(-8, 12), len: Math.floor(rnd(4, 12)), max: rnd(0.5, 1.2), cor: escolher(["228,190,120", "200,156,90", "246,220,160"]) }); break;
       case "semente": q.max = rnd(5, 9); break;
     }
     return q;
@@ -1079,6 +1254,15 @@ export class Ambiente {
       if (tipo.anda === "corre" && movendo) dy = -(Math.floor(b.fase * 14) % 2);
       if (tipo.anda === "ginga") dx = movendo ? (Math.floor(b.fase * 4) % 2 ? 1 : -1) : 0;
       if (b.nome === "lagarto" && movendo && Math.floor(b.fase * 12) % 2) spr = this.spr.lagarto2;
+      if (b.nome === "grazius") {
+        spr = this.spr.grazius[b.cor][movendo && Math.floor(b.fase * 10) % 2 ? 1 : 0];
+        if (b.estado === "saindo" || b.estado === "entrando") { // metade do corpo ainda dentro do buraco
+          const p = b.estado === "saindo" ? 1 - b.timer / 1.2 : b.timer / 0.6;
+          const vis = Math.max(1, Math.round(spr.h * p));
+          this.blitParcial(spr[b.dir > 0 ? "d" : "e"], b.x - spr.w / 2, b.y - vis, spr.w, vis);
+          continue;
+        }
+      }
       if (tipo.anda === "trota" && movendo) dy = -(Math.floor(b.fase * 8) % 2);
       if (tipo.anda === "pula" && movendo) dy = -Math.round(Math.max(0, Math.sin(b.fase * 12)) * 2);
       if (b.estado === "bebendo") {
@@ -1154,6 +1338,10 @@ export class Ambiente {
           ctx.fillStyle = `rgba(244,222,160,${(a * 0.45).toFixed(2)})`;
           m.px(q.x, q.y, q.len, 1);
           break;
+        case "areia":
+          ctx.fillStyle = `rgba(${q.cor},${(a * 0.75).toFixed(2)})`;
+          m.px(q.x, q.y, q.len, 1);
+          break;
         case "semente":
           ctx.fillStyle = `rgba(255,255,250,${(a * 0.85).toFixed(2)})`;
           m.px(q.x, q.y);
@@ -1179,6 +1367,7 @@ export class Ambiente {
       }
     }
 
+    this.desenharRedemoinhos(t);
     this.desenharNevoa(t);
     for (const cfg of NEVOAS) this.desenharNevoaZona(cfg, t);
     this.sob.desenharAr(t);
@@ -1199,6 +1388,28 @@ export class Ambiente {
   // Tom de cor do lugar (por cima de tudo, na tela)
   desenharTom() {
     const ctx = this.m.ctx;
+    const k = this.tormenta.k;
+    if (k > 0.01) { // a areia no ar esconde o horizonte: véu amarelado com faixas passando
+      const t = performance.now() / 1000;
+      ctx.fillStyle = `rgba(206,160,92,${(0.5 * k).toFixed(3)})`;
+      ctx.fillRect(0, 0, this.m.w, this.m.h);
+      for (let i = 0; i < 5; i++) {
+        const y = ((i * 0.23 + t * 0.05 * (1 + i * 0.3)) % 1.2 - 0.1) * this.m.h;
+        const hh = this.m.h * (0.08 + 0.04 * Math.sin(t * 0.7 + i));
+        ctx.fillStyle = `rgba(232,196,128,${(0.22 * k).toFixed(3)})`;
+        ctx.fillRect(0, y + Math.sin(t * 1.3 + i * 2) * 20, this.m.w, hh);
+      }
+      // rajadas de areia riscando a tela (por cima do véu, para aparecer bem)
+      const n = Math.floor(140 * k), W = this.m.w, H = this.m.h;
+      for (let i = 0; i < n; i++) {
+        const vel = 500 + hash2(i, 1, 501) * 700, len = 18 + hash2(i, 2, 501) * 54;
+        const x = ((t * vel + hash2(i, 3, 501) * (W + 200)) % (W + 200)) - 100;
+        const y = hash2(i, 4, 501) * H + Math.sin(t * 2 + i) * 12;
+        const claro = i % 3 !== 0;
+        ctx.fillStyle = claro ? `rgba(255,238,196,${(0.55 * k).toFixed(3)})` : `rgba(150,108,56,${(0.45 * k).toFixed(3)})`;
+        ctx.fillRect(Math.round(x / 3) * 3, Math.round(y / 3) * 3, Math.round(len / 3) * 3, 3);
+      }
+    }
     for (const [nome, [r, g, b, a]] of Object.entries(TONS)) {
       const k = this.pesos[nome] * a;
       if (k < 0.005) continue;
@@ -1519,7 +1730,19 @@ export class Ambiente {
       this.m.px(x - 3, y - 4); this.m.px(x, y - 5); this.m.px(x + 3, y - 4);
     }
     this.desenharMiragem(t);
+    this.desenharTocas();
     this.moradores?.desenharChao(t);
+  }
+
+  desenharTocas() { // buraco escuro com a areia cavada em volta
+    if (this.pesos.deserto < 0.05) return;
+    const ctx = this.m.ctx;
+    for (const t of this.tocasNaVista()) {
+      ctx.fillStyle = "#e6c784"; this.m.px(t.x - 6, t.y - 2, 12, 4); this.m.px(t.x - 5, t.y - 3, 10, 6);
+      ctx.fillStyle = "#b88a48"; this.m.px(t.x - 4, t.y - 2, 8, 4);
+      ctx.fillStyle = "#3a2410"; this.m.px(t.x - 3, t.y - 1, 6, 2); this.m.px(t.x - 2, t.y - 2, 4, 1);
+      ctx.fillStyle = "#1a0e06"; this.m.px(t.x - 2, t.y - 1, 4, 1);
+    }
   }
 
   // ---------- Deserto: a miragem ----------

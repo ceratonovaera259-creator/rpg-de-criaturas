@@ -1,11 +1,12 @@
 {
- "versao": "3.0-parte1",
+ "versao": "3.0-parte1+2.0-parte13",
  "novidades": [
-  "BETA 3.0: MISSÕES! Moradores novos nas vilas: Biólogo, Bióloga, Arqueólogo, Curandeiras e um Morador.",
-  "Quem tem missão tem um \"!\" em cima da cabeça. Chegue do lado e aperte E (ou o botão E) para conversar.",
-  "Câmera (tecla F ou botão 📷): fotografe esquilos, pica-paus, cobras, pinguins, criaturas... e a Sombra dos Picos!",
-  "9 missões na Vila do Musgo, na Vila Nevada e na Vila das Areias, com fósseis gigantes e o Escorpião do Deserto.",
-  "Diário (tecla J): suas missões, seus itens (essências, antídoto...) e o nível do Yanjiro, que agora ganha XP.",
-  "O Folhagudo agora aparece selvagem na Floresta Sombria (bem raro!)."
+  "BETA 2.0 PARTE 13: o DESERTO agora é o maior bioma do mapa! Atrás do Deserto Dourado começa o Grande Deserto.",
+  "Mar de Dunas bem maior, um Oásis Escondido, ravinas, montes de areia e 7 fósseis novos (uns quase todos enterrados).",
+  "Bichos novos na areia: dragões do deserto no céu, golens de areia, camelos, cavalos, avestruzes, emas e os grazius (que vivem em tocas!).",
+  "De vez em quando cai uma TEMPESTADE DE AREIA, e redemoinhos de poeira passeiam pelo deserto.",
+  "Cada criatura tem a sua própria Investida, envolta no próprio poder (fogo, água, folhas, raios, gelo, pedras, areia...).",
+  "Divisas arrumadas: sem árvores verdes entre os biomas, sem picos nevados no meio do campo, e a miragem longe da vila.",
+  "O chão ficou mais vivo: areia escorrendo das dunas, neve correndo com o vento, poeira caindo nas ravinas e no desfiladeiro."
  ]
 }

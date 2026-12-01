@@ -56,7 +56,7 @@
         <div><h3>Missões</h3><div id="diario-missoes"></div></div>
         <div><h3>Itens</h3><div id="diario-itens"></div></div>
       </div>
-      <p class="dica"><span class="so-teclado">J ou Esc para fechar</span><span class="so-toque">Toque em J para fechar</span></p>
+      <button id="diario-fechar" type="button">Fechar diário <small class="so-teclado">(J ou Esc)</small></button>
     </div>
     <div id="aviso" class="oculto"></div>
 
@@ -106,6 +106,18 @@
       </div>
     </div>
 
+    <!-- Sair do jogo (só no app do celular): pergunta antes -->
+    <div id="sair" class="tela-cheia oculto">
+      <div class="caixa-atualizacao caixa-sair">
+        <h2>Sair do jogo?</h2>
+        <p>Seu progresso já está salvo no celular.</p>
+        <div class="botoes-sair">
+          <button id="sair-nao" type="button">Continuar jogando</button>
+          <button id="sair-sim" type="button">Sair</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Bolsa Dimensional (tecla B): a fenda prateada é desenhada no canvas, as criaturas por cima -->
     <div id="bolsa" class="oculto">
       <canvas id="fenda" width="960" height="720"></canvas>
@@ -131,6 +143,7 @@
 
   <!-- Controles de toque (só aparecem no celular/tablet) -->
   <div id="toque">
+    <button id="bt-sair" type="button" class="oculto" aria-label="Sair do jogo">⏻<small>sair</small></button>
     <div id="analogico" aria-label="Andar"><div id="bolinha"></div></div>
     <div id="botoes-toque">
       <button id="bt-time" type="button">T<small>time</small></button>

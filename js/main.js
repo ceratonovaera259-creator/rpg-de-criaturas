@@ -289,7 +289,13 @@ $("bt-time").onclick = alternarTime;
 $("bt-falar").onclick = () => { som.iniciar(); falar(); };
 $("bt-foto").onclick = () => { som.iniciar(); tirarFoto(); };
 $("bt-diario").onclick = () => { som.iniciar(); alternarDiario(); };
+$("diario-fechar").onclick = fecharDiario;
 $("bt-bolsa").onclick = alternarBolsa;
+// Sair do jogo: só existe no app do celular (o APK põe window.AppAndroid); no navegador é só fechar a aba
+if (window.AppAndroid?.sair) $("bt-sair").classList.remove("oculto");
+$("bt-sair").onclick = () => { pararDirecoes(); $("sair").classList.remove("oculto"); };
+$("sair-nao").onclick = () => $("sair").classList.add("oculto");
+$("sair-sim").onclick = () => window.AppAndroid?.sair();
 $("bt-sobretudo").onclick = () => { if (!batalha.ativa) alternarSobretudo(); };
 $("bt-som").onclick = alternarSom;
 addEventListener("keydown", (e) => {
@@ -605,6 +611,7 @@ if (salvo) {
 
 // Botão "voltar" do celular (o APK chama isto): fecha o que estiver aberto; devolve false se não tinha nada
 window.voltarDoCelular = () => {
+  if (!$("sair").classList.contains("oculto")) { $("sair").classList.add("oculto"); return true; }
   if (conversa) { fecharDialogo(); return true; }
   if (diarioAberto) { fecharDiario(); return true; }
   if (bolsa.aberta) { bolsa.fechar(); return true; }
@@ -645,7 +652,7 @@ function quadro(agora) {
   if (batalhaAntes && !batalha.ativa) fimBatalha = agora;
   batalhaAntes = batalha.ativa;
   vigiarRegiao(agora);
-  const semControle = !estado || batalha.ativa || bolsa.aberta || conversa || diarioAberto || !$("atualizacao").classList.contains("oculto");
+  const semControle = !estado || batalha.ativa || bolsa.aberta || conversa || diarioAberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
   $("bt-falar").classList.toggle("perto", !!(estado && moradores.perto(mapa.pos)));
   document.documentElement.classList.toggle("controles-off", semControle);
   if (semControle && dirToque) pararDirecoes();

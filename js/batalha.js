@@ -92,7 +92,8 @@ export class TelaBatalha {
         if (id) { // "Fulano usou Jato d'Água!": mostra o golpe acontecendo
           const de = usou[1].endsWith(" selvagem") ? "inimigo" : "jogador";
           await esperar(250);
-          await this.efeitos.tocar(id, this.D.golpes[id].tipo, de, this.el.querySelector(`.lado.${de} .sprite`));
+          const spr = this.el.querySelector(`.lado.${de} .sprite`), esp = spr?.dataset.especie;
+          await this.efeitos.tocar(id, this.D.golpes[id].tipo, de, spr, esp ? { especie: esp, info: this.D.criaturas[esp] } : null);
           await esperar(120);
         } else await esperar(950);
       } else if ("troca" in item) {

@@ -10,7 +10,7 @@
 // O navegador só deixa tocar som depois que o jogador aperta alguma tecla ou clica.
 
 const NIVEL_CAMADA = { campo: 0.11, floresta: 0.08, deserto: 0.13, gelo: 0.3, vulcao: 0.5, agua: 0.22, espiritual: 0.09, demoniaco: 0.55,
-  selva: 0.2, tempestade: 0.32, pedra: 0.1, fogo: 0.5 };
+  selva: 0.2, tempestade: 0.32, pedra: 0.1, fogo: 0.5, tormenta: 0.45 };
 
 const EVENTOS = [ // [som, ambiente, vezes por segundo quando o ambiente está 100%]
   ["passarinho", "campo", 0.12],
@@ -210,6 +210,16 @@ export class Som {
       const mod = this.ganho(0.6);
       this.lfo(0.13, 0.3, mod.gain);
       this.cadeia(this.fonte(this.marrom), this.filtro("bandpass", 260, 0.7), mod, nova("fogo"));
+    }
+    // Tempestade de areia (Parte 13): rajadas fortes e o chiado da areia batendo
+    {
+      const saida = nova("tormenta");
+      const mod = this.ganho(0.6);
+      this.lfo(0.23, 0.4, mod.gain);
+      const bp = this.filtro("bandpass", 480, 1.2);
+      this.lfo(0.07, 200, bp.frequency);
+      this.cadeia(this.fonte(this.branco), bp, mod, saida);
+      this.cadeia(this.fonte(this.branco), this.filtro("highpass", 3200), this.ganho(0.18), saida);
     }
     // Água: ondinhas batendo na margem
     {

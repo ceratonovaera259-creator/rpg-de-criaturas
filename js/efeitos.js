@@ -372,6 +372,104 @@ function gelo(g, B, t, tam) { // cristais de gelo crescendo em volta de quem rec
   }
 }
 
+
+// ---------- Parte 13: a Investida de cada criatura ----------
+// O bicho avança envolto no próprio poder: um rastro da cor dele, e no impacto o que é dele
+// (fogo, água, folhas, faíscas, pedras, gelo, areia...). Cada espécie tem o seu jeito.
+const AURA_TIPO = {
+  fogo: { cores: ["#ffe45c", "#ff8a22", "#c8321a"], estilo: "fogo" },
+  agua: { cores: ["#e0f4ff", "#6ab8ff", "#2a6ad8"], estilo: "agua" },
+  gelo: { cores: ["#ffffff", "#bff0ff", "#6ac8e8"], estilo: "gelo" },
+  planta: { cores: ["#c8f07a", "#5ac04a", "#2e7a2e"], estilo: "planta" },
+  eletrico: { cores: ["#ffffff", "#fff27a", "#f2c81f"], estilo: "eletrico" },
+  terra: { cores: ["#d8c0a0", "#8c7a66", "#4a3a30"], estilo: "terra" },
+  normal: { cores: ["#ffffff", "#e8e0d0", "#a88a6a"], estilo: "normal" },
+};
+const AURA_ESPECIE = { // ajustes de cada espécie (o resto vem do tipo)
+  lavareco: { cores: ["#ffd040", "#ff5a1f", "#8a1a08"], extra: "lava" },
+  vulcanor: { cores: ["#ffd040", "#ff3a10", "#5a0a04"], extra: "lava", tam: 1.4 },
+  magmordo: { cores: ["#ffb040", "#c8321a", "#3a0e06"], extra: "lava", tam: 1.4 },
+  cinzarion: { cores: ["#fff0a0", "#ff9d3c", "#6a5a54"], extra: "cinza", tam: 1.3 },
+  fornalhao: { tam: 1.2 },
+  abissauro: { cores: ["#8ab0ff", "#2a4ab0", "#0a1a4a"], tam: 1.4 },
+  marolha: { tam: 1.2 },
+  glacimar: { cores: ["#ffffff", "#9fe3f0", "#3a8ac8"], tam: 1.3 },
+  nevasco: { extra: "nevasca", tam: 1.3 },
+  cactorr: { cores: ["#e8f0a0", "#8fb33a", "#4a6a1a"], extra: "espinhos", tam: 1.2 },
+  arvoredo: { cores: ["#a8e05a", "#2d6b2a", "#1a3a14"], tam: 1.5 },
+  folhagudo: { tam: 1.2 },
+  voltaurus: { tam: 1.5 },
+  rochedao: { cores: ["#b8a890", "#5e5246", "#2a221c"], tam: 1.5 },
+  areiao: { cores: ["#fff0c0", "#d9b26a", "#8a6a30"], extra: "areia" },
+  duneon: { cores: ["#f4d890", "#b8862e", "#5a3a10"], extra: "areia", tam: 1.3 },
+  escorpiao: { cores: ["#f0c080", "#c07a3a", "#5a2a10"], extra: "veneno" },
+  ratazor: { cores: ["#ffffff", "#c0a080", "#5a4030"], tam: 1.2 },
+};
+
+function auraDe(especie, info) {
+  const base = AURA_TIPO[info?.tipo] || AURA_TIPO.normal;
+  return { tam: 1, ...base, ...(AURA_ESPECIE[especie] || {}), cor: info?.cor || base.cores[1] };
+}
+
+function investidaDe(especie, info) {
+  const au = auraDe(especie, info), [c0, c1, c2] = au.cores, tam = au.tam;
+  const treme = au.estilo === "terra" || tam >= 1.4 ? [0.4, 0.65, 2 * tam] : null;
+  return {
+    dur: 0.85, fisico: 1.1, aura: c1, treme,
+    f(g, k, A, B, x) {
+      const r = x.rnd;
+      // 1) o poder se juntando em volta do bicho antes de sair
+      const junta = fase(k, 0, 0.18);
+      if (junta > 0 && k < 0.22) {
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 + k * 8, d = (18 - junta * 12) * tam;
+          ret(g, A.x + Math.cos(a) * d, A.y + Math.sin(a) * d * 0.7, 2, 2, i % 2 ? c1 : c0);
+        }
+      }
+      // 2) a corrida: um cometa da cor do poder, com rastro
+      const vai = fase(k, 0.12, 0.42);
+      if (vai > 0 && k < 0.5) {
+        for (let j = 12; j >= 0; j--) {
+          const t = Math.max(0, vai - j * 0.035), p = { x: mist(A.x, B.x, t), y: mist(A.y, B.y, t) };
+          const raio = (7 - j * 0.45) * tam, cor = j < 3 ? c0 : j < 7 ? c1 : c2;
+          if (raio <= 0.5) continue;
+          switch (au.estilo) {
+            case "fogo": gotaFogo(g, p.x + (r() - 0.5) * 4, p.y + (r() - 0.5) * 4, raio * 0.6); break;
+            case "agua": bola(g, p.x, p.y, raio * 0.7, cor); if (j % 3 === 0) { bola(g, p.x + (r() - 0.5) * 10, p.y - 4 - r() * 6, 1.5, c0); } break;
+            case "gelo": bola(g, p.x, p.y, raio * 0.6, cor); if (j % 2) floco(g, p.x + (r() - 0.5) * 14, p.y + (r() - 0.5) * 12, c0); break;
+            case "planta": folha(g, p.x + Math.cos(j + k * 20) * 8 * tam, p.y + Math.sin(j + k * 20) * 6 * tam, j + k * 14, c1, c2, 2 + (j % 2)); break;
+            case "eletrico": if (j % 3 === 0) zigue(g, p.x - 8, p.y - 6, p.x + 8, p.y + 6, 4, 8, r, c0, c2); bola(g, p.x, p.y, raio * 0.4, c1); break;
+            case "terra": bola(g, p.x - j * 1.5, p.y + 6 - r() * 4, raio * 0.55, j % 2 ? c1 : c0); break;
+            default: linha(g, p.x - 14, p.y + (j - 6) * 1.2, p.x - 4, p.y + (j - 6) * 1.2, 1, j % 2 ? c0 : c1);
+          }
+        }
+        // aura em volta da "cabeça" do cometa
+        const p = { x: mist(A.x, B.x, vai), y: mist(A.y, B.y, vai) };
+        g.globalAlpha = 0.35; bola(g, p.x, p.y, 13 * tam, c1); g.globalAlpha = 0.55; bola(g, p.x, p.y, 8 * tam, c0); g.globalAlpha = 1;
+      }
+      // 3) o impacto, do jeito do poder de cada um
+      const bate = fase(k, 0.4, 0.95);
+      if (bate > 0 && bate < 1) {
+        impacto(g, B, bate, c0, c1, 1.2 * tam);
+        switch (au.estilo) {
+          case "fogo": for (let i = 0; i < 4; i++) labareda(g, B.x - 10 + i * 7, B.y + 14, (8 + (i % 2) * 5) * tam * (1 - bate * 0.7)); break;
+          case "agua": respingo(g, B, bate, [c0, c1, c2], 14, 22 * tam); break;
+          case "gelo": gelo(g, B, Math.min(1, bate * 2.5) * (1 - fase(bate, 0.75, 1)), tam); break;
+          case "planta": for (let i = 0; i < 8; i++) { const a = i * 0.785 + bate * 3; folha(g, B.x + Math.cos(a) * 22 * bate, B.y + Math.sin(a) * 16 * bate, a, c1, c2, 3); } break;
+          case "eletrico": for (let i = 0; i < 4; i++) { const a = i * 1.57 + k * 6; zigue(g, B.x, B.y, B.x + Math.cos(a) * 22 * tam, B.y + Math.sin(a) * 18 * tam, 5, 7, r, c0, c2); } break;
+          case "terra": for (let i = 0; i < 6; i++) { const a = -Math.PI * (0.1 + i * 0.16), d = 26 * bate * tam; pedra(g, B.x + Math.cos(a) * d, B.y + 10 + Math.sin(a) * d + 40 * bate * bate, 2 + (i % 2), c2, c1, c0); } break;
+          default: respingo(g, { x: B.x, y: B.y + 12 }, bate, ["#d8ccb8", "#ffffff"], 8, 14);
+        }
+        if (au.extra === "lava" || au.extra === "cinza") respingo(g, { x: B.x, y: B.y + 8 }, bate, au.extra === "lava" ? ["#ffe45c", "#ff5a1f", "#8a1a08"] : ["#8a7a74", "#c8c0b8", "#ff9d3c"], 12, 26);
+        if (au.extra === "areia") { g.globalAlpha = 0.6 * (1 - bate); bola(g, B.x, B.y + 10, 10 + 20 * bate, c1); g.globalAlpha = 1; respingo(g, { x: B.x, y: B.y + 12 }, bate, [c0, c1], 16, 24); }
+        if (au.extra === "espinhos") for (let i = 0; i < 10; i++) { const a = i * 0.628, d = 8 + 24 * bate; linha(g, B.x + Math.cos(a) * d, B.y + Math.sin(a) * d, B.x + Math.cos(a) * (d + 4), B.y + Math.sin(a) * (d + 4), 1, "#f0f0c0"); }
+        if (au.extra === "veneno" && bate > 0.2) for (let i = 0; i < 5; i++) bola(g, B.x - 8 + i * 4, B.y - 6 + ((i * 7 + Math.floor(k * 30)) % 9), 1.5, "#8ae04a");
+        if (au.extra === "nevasca") for (let i = 0; i < 14; i++) floco(g, B.x - 24 + ((i * 13 + k * 160) % 48), B.y - 20 + ((i * 7) % 36));
+      }
+    },
+  };
+}
+
 // golpe desconhecido: efeito genérico pela cor do tipo
 const POR_TIPO = { fogo: "brasa", agua: "jato_agua", planta: "folha_navalha", eletrico: "choque", terra: "pedrada", gelo: "vento_gelado", normal: "investida" };
 
@@ -383,8 +481,10 @@ export class Efeitos {
   }
 
   // toca a animação do golpe e devolve quando ela acaba
-  tocar(golpeId, tipo, deLado, sprite) {
-    const ef = EFEITOS[golpeId] || EFEITOS[POR_TIPO[tipo]] || EFEITOS.investida;
+  tocar(golpeId, tipo, deLado, sprite, quem = null) {
+    // a Investida é de cada um: envolta no poder (tipo e cor) de quem ataca
+    const ef = golpeId === "investida" && quem ? investidaDe(quem.especie, quem.info)
+      : EFEITOS[golpeId] || EFEITOS[POR_TIPO[tipo]] || EFEITOS.investida;
     const alvo = deLado === "jogador" ? "inimigo" : "jogador";
     const A = CENTRO[deLado], B = CENTRO[alvo], seed = Math.floor(Math.random() * 1e9);
     const x = { seed, rnd: gerador(seed), peA: PE[deLado], peB: PE[alvo] };
@@ -393,6 +493,10 @@ export class Efeitos {
       const sx = deLado === "jogador" ? 1 : -1, d = ef.fisico ? 70 * ef.fisico : -10;
       sprite.animate([{ transform: "translate(0,0)" }, { transform: `translate(${sx * d}px, ${-sx * d * 0.45}px)`, offset: ef.fisico ? 0.4 : 0.15 }, { transform: "translate(0,0)" }],
         { duration: ef.fisico ? Math.min(dur, 600) : 380, easing: "ease-in-out" });
+      if (ef.aura) { // o próprio bicho brilha com a cor do poder enquanto corre
+        sprite.animate([{ filter: "none" }, { filter: `drop-shadow(0 0 6px ${ef.aura}) drop-shadow(0 0 2px ${ef.aura}) brightness(1.25)`, offset: 0.35 },
+          { filter: `drop-shadow(0 0 4px ${ef.aura})`, offset: 0.6 }, { filter: "none" }], { duration: Math.min(dur, 700) });
+      }
     }
     return new Promise((fim) => {
       const inicio = performance.now();

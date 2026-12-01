@@ -243,6 +243,8 @@ const GOLENS = { // espiritual: pedra com musgo e runas azuis; pedra: rocha brut
   espiritual: { B: ["#4a525e", "#7a8494", "#a8b4c4", "#5a6474"], b: ["#3a424e", "#5a6474", "#7a8494"], M: "#4a8a5a", E: "#7af0ff", R: "#4ad8ff", contorno: "#1a1e28" },
   pedra: { B: ["#4a3e34", "#7a6a5a", "#a89480", "#5a4a3e"], b: ["#3a3028", "#5a4a3e", "#7a6a5a"], M: "#6a5a4a", E: "#ffb040", R: "#ff8a2a", contorno: "#1a140e" },
   cristal: { B: ["#2a6a8a", "#5ac0e0", "#c8f6ff", "#3a90b0"], b: ["#1e5070", "#3a90b0", "#5ac0e0"], M: "#d8a8ff", E: "#ffffff", R: "#f0c8ff", contorno: "#0a2a3a" },
+  // Parte 13: golem de areia, arenito com grãos escorrendo e olhos cor de âmbar
+  areia: { B: ["#8a6434", "#c49a5a", "#ecd08e", "#a87c44"], b: ["#6a4a26", "#8a6434", "#c49a5a"], M: "#f4e2b0", E: "#ffd040", R: "#ffb830", contorno: "#2a1a0a" },
 };
 
 function criarGolem(variante = "espiritual") { // golem: tronco, cabeça, braços grandes e runas que brilham
@@ -261,7 +263,9 @@ function criarGolem(variante = "espiritual") { // golem: tronco, cabeça, braço
 }
 
 function criarDragao(nivel) { // dragão espiritual de lado, 2 quadros de asa
-  const corpo = [["#4a8ac8", "#8ac8f0", "#d0f0ff"], ["#3a6ab0", "#6a9ae0", "#b0d8ff"], ["#2a4a9a", "#4a72c8", "#8ab0f0"], ["#1a2a6a", "#2a4aa0", "#5a7ad8"]][nivel];
+  const corpo = [["#4a8ac8", "#8ac8f0", "#d0f0ff"], ["#3a6ab0", "#6a9ae0", "#b0d8ff"], ["#2a4a9a", "#4a72c8", "#8ab0f0"], ["#1a2a6a", "#2a4aa0", "#5a7ad8"],
+    ["#9a6a2a", "#d8a450", "#f6dc98"], ["#8a3a1a", "#c8682a", "#f0a860"]][nivel]; // 4 e 5: dragões do deserto (Parte 13)
+  const deserto = nivel >= 4;
   const quadros = [0, 1].map((q) => {
     const g = new Grade(44, 28);
     // asa de trás
@@ -287,6 +291,7 @@ function criarDragao(nivel) { // dragão espiritual de lado, 2 quadros de asa
     g.set(37, 8, "E");
     for (let i = 0; i < 6; i++) g.set(14 + i * 2, 10.5, "M"); // crista
     for (const x of [16, 23]) g.linha(x, 17, x + 1, 20, "b");  // patas
+    if (deserto) return g.pintar({ B: corpo, b: [corpo[0], corpo[0], corpo[1]], A: [corpo[0], corpo[0], corpo[1]], a: corpo[1] + "dd", H: "#3a2a1a", T: corpo[2], M: "#6a3a1a", E: "#ff3a1a" }, "#2a1608");
     return g.pintar({ B: corpo, b: [corpo[0], corpo[0], corpo[1]], A: [corpo[0], corpo[0], corpo[1]], a: corpo[1] + "aa", H: "#e8f8ff", T: corpo[2], M: "#e8ffff", E: "#ffffff" }, "#0a1430");
   });
   const espelhos = [0, 1].map((q) => { const c = document.createElement("canvas"); c.width = 44; c.height = 28; const x = c.getContext("2d"); x.scale(-1, 1); x.drawImage(quadros[q], -44, 0); return c; });
@@ -334,9 +339,12 @@ const ZONA_SERES = {
   desfiladeiro: { laranja: 32, carmesim: 26, amarelo: 14, vermelho: 14, roxo: 8 },
   reino: { vermelho: 14, roxo: 20, negro: 20, carmesim: 20, laranja: 12, verde: 4 },
   pedra: { golemPedra: 55, golemCristal: 45 },
+  deserto: { golemAreia: 100 },
+  dunas: { golemAreia: 100 },
 };
-const MAX_ZONA = { espiritual: 7, trilhas: 7, desfiladeiro: 7, reino: 9, pedra: 4 };
-const VEL = { fantasma: 7, raposa: 22, raposaHostil: 18, serpente: 9, lobo: 12, golem: 3, golemPedra: 3, golemCristal: 4 };
+const MAX_ZONA = { espiritual: 7, trilhas: 7, desfiladeiro: 7, reino: 9, pedra: 4, deserto: 1, dunas: 2 };
+const VEL = { fantasma: 7, raposa: 22, raposaHostil: 18, serpente: 9, lobo: 12, golem: 3, golemPedra: 3, golemCristal: 4, golemAreia: 3 };
+const SOPRO_AREIA = ["#fff0c0", "#e8c070", "#b07a30"]; // o dragão do deserto sopra areia quente
 const CORES_PAPAGAIO = [["#e8202a", "#ffd83a", "#2a6ae8"], ["#2a8ae8", "#ffd83a", "#1a3a8a"], ["#3ac83a", "#ff3a2a", "#ffd83a"], ["#ffcf1a", "#2ab8e8", "#e86a1a"]];
 
 export class Sobrenatural {
@@ -351,7 +359,7 @@ export class Sobrenatural {
     this.relogio = 0;
     this.relogioDragao = rnd(6, 14);
     this.spr = { demonios: {}, raposa: criarRaposa(false), raposaHostil: criarRaposa(true), lobo: criarLobo(), golem: criarGolem(),
-      golemPedra: criarGolem("pedra"), golemCristal: criarGolem("cristal"), fantasmas: new Map() };
+      golemPedra: criarGolem("pedra"), golemCristal: criarGolem("cristal"), golemAreia: criarGolem("areia"), fantasmas: new Map() };
     this.hb = this.m.m.habitats || null;
     this.saltadores = [];
     this.aves = [];
@@ -359,7 +367,8 @@ export class Sobrenatural {
     this.relogioRaio = rnd(2, 5);
     this.relogioAves = rnd(3, 8);
     for (const t of Object.keys(DEMONIOS)) this.spr.demonios[t] = criarDemonio(t);
-    this.spr.dragoes = [0, 1, 2, 3].map(criarDragao);
+    this.spr.dragoes = [0, 1, 2, 3, 4, 5].map(criarDragao);
+    this.relogioDragaoAreia = rnd(20, 45);
     this.chefes = (this.m.m.chefes || []).map((c) => ({ ...c, x: c.x * 16 + 8, y: c.y * 16 + 15, fase: rnd(10), ty: c.y }));
     const k = this.m.m.castelo;
     if (k) { // o Rei fica na varanda do castelo
@@ -380,6 +389,8 @@ export class Sobrenatural {
       if (c === "I" || c === "i" || (c === "." && (ty < hb.oy || (tx >= hb.xb && ty <= hb.planalto_y1)))) return "planalto";
       if ("Pcov".includes(c) || (c === "." && tx >= hb.xb && ty <= hb.pedra_y1)) return "pedra";
       if ("Kk".includes(c) || (",=M".includes(c) && tx >= hb.xb)) return "fogo";
+      // Parte 13: areia (o Deserto Dourado e o Grande Deserto a leste dele)
+      if (c === "D" || (hb.xd && tx >= hb.xd && tx < hb.xb && ty >= hb.oy && ".v~T^".includes(c))) return "deserto";
     }
     if (!this.dm || tx < this.dm.x0) return null;
     if (c === "J") return "desfiladeiro";
@@ -390,7 +401,7 @@ export class Sobrenatural {
   pode(ser, px, py) { // o ser só anda no chão da própria zona, longe de obstáculos
     return [[0, 0], [-4, 0], [4, 0], [0, -3]].every(([dx, dy]) => {
       const z = this.zonaEm(px + dx, py + dy);
-      return z && (z === ser.zona || (ser.zona !== "espiritual" && z !== "espiritual"));
+      return z && (z === ser.zona || (ser.zona !== "espiritual" && z !== "espiritual" && z !== "deserto" && ser.zona !== "deserto"));
     });
   }
 
@@ -644,13 +655,23 @@ export class Sobrenatural {
       this.dragoes.push({ x: lado > 0 ? v.x0 - 40 : v.x1 + 40, y: rnd(v.y0 + 40, v.y1 - 60), dir: lado, vx: lado * rnd(34, 46), alt: rnd(50, 70), fase: 0, nivel, sopro: rnd(1.5, 4) });
       a.somDe("rugido", a.jx + lado * -100, a.jy, 0.9);
     }
+    // Parte 13: dragões do deserto cruzando o céu do Deserto Dourado e do Mar de Dunas (raros)
+    this.relogioDragaoAreia -= dt;
+    const zd = this.zonaEm(a.jx, a.jy);
+    if (this.relogioDragaoAreia <= 0 && (zd === "deserto" || zd === "dunas") && this.dragoes.length < 1) {
+      this.relogioDragaoAreia = rnd(40, 90);
+      const lado = Math.random() < 0.5 ? 1 : -1;
+      this.dragoes.push({ x: lado > 0 ? v.x0 - 40 : v.x1 + 40, y: rnd(v.y0 + 50, v.y1 - 40), dir: lado, vx: lado * rnd(40, 52), alt: rnd(56, 76), fase: 0,
+        nivel: Math.random() < 0.7 ? 4 : 5, sopro: rnd(2, 4) });
+      a.somDe("rugido", a.jx + lado * -100, a.jy, 0.8);
+    }
     this.dragoes = this.dragoes.filter((d) => {
       d.fase += dt; d.x += d.vx * dt; d.y += Math.sin(d.fase * 0.8) * 6 * dt;
       d.sopro -= dt;
       if (d.sopro < 0 && d.sopro > -0.9) { // sopro de chama espiritual
         const boca = { x: d.x + d.dir * 20, y: d.y - d.alt - 3 };
         for (let i = 0; i < 3; i++) {
-          this.particulas.push({ k: "sopro", x: boca.x, y: boca.y, vx: d.dir * rnd(50, 80), vy: rnd(10, 30), vida: 0, max: rnd(0.4, 0.7), cor: CHAMA_ESPIRITUAL[d.nivel] });
+          this.particulas.push({ k: "sopro", x: boca.x, y: boca.y, vx: d.dir * rnd(50, 80), vy: rnd(10, 30), vida: 0, max: rnd(0.4, 0.7), cor: d.nivel >= 4 ? SOPRO_AREIA : CHAMA_ESPIRITUAL[d.nivel] });
         }
       } else if (d.sopro <= -0.9) d.sopro = rnd(2.5, 5);
       return !(d.fase > 2 && this.longe(d.x, d.y - d.alt, 80));

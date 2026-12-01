@@ -235,6 +235,27 @@ html.toque #barras { top: 40px; transform: scale(1.25); transform-origin: top le
 #diario-yanjiro { font-size: 15px; }
 .diario-colunas { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; flex: 1; min-height: 0; }
 .diario-colunas > div { overflow-y: auto; }
+#diario-fechar {
+  align-self: center; margin-top: 8px; padding: 8px 26px; font: inherit; font-size: 16px; font-weight: bold; cursor: pointer;
+  color: #1e1a2b; background: #ffcf5c; border: 3px solid #fff3c4; border-radius: 6px; flex: none;
+}
+#diario-fechar small { font-weight: normal; opacity: .7; }
+html.toque #diario-fechar { font-size: 20px; padding: 12px 40px; }
+/* sair do jogo (app do celular) */
+#bt-sair {
+  position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 10;
+  width: 46px; height: 46px; border-radius: 50%; font: inherit; font-size: 18px; font-weight: bold; line-height: 1;
+  color: #f4f0e6; background: rgba(20, 18, 28, .55); border: 3px solid rgba(244, 240, 230, .35); touch-action: manipulation;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: .8;
+}
+#bt-sair small { font-size: 8px; font-weight: normal; opacity: .8; }
+#bt-sair:active { background: rgba(224, 48, 58, .6); }
+#sair { align-items: center; justify-content: center; background: rgba(14, 12, 22, .88); z-index: 21; }
+.caixa-sair { text-align: center; }
+.botoes-sair { display: flex; gap: 14px; justify-content: center; margin-top: 10px; }
+.botoes-sair button { font: inherit; font-size: 18px; font-weight: bold; padding: 10px 22px; cursor: pointer; border-radius: 6px; color: #1e1a2b; }
+#sair-nao { background: #ffcf5c; border: 3px solid #fff3c4; }
+#sair-sim { background: #e8e2f4; border: 3px solid #fff; }
 .missao { background: #2a2440; border: 2px solid #4a4268; border-radius: 6px; padding: 8px; margin-bottom: 8px; font-size: 14px; }
 .missao b { color: #ffe27a; }
 .missao.feita { opacity: .55; }

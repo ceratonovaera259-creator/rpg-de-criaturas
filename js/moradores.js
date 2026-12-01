@@ -84,7 +84,8 @@ export class Moradores {
     this.m = mapa;
     this.npcs = dados.npcs;
     this.missoes = dados.missoes;
-    this.fosseis = dados.fosseis || [];
+    // os 3 da missão + os do Grande Deserto (Parte 13), sempre nessa ordem (o save guarda "fossil:N")
+    this.fosseis = [...(dados.fosseis || []), ...(mapa.m.fosseis || [])];
     this.estado = null;
     this.visitante = null; // quem vem até o jogador (ex.: o Arqueólogo com o antídoto)
   }
@@ -162,15 +163,56 @@ export class Moradores {
     this.fosseis.forEach((f, i) => {
       const cx = f.x * T + 8, cy = f.y * T + 10;
       if (cx < v.x - 64 || cx > v.x + v.w + 64 || cy < v.y - 64 || cy > v.y + v.h + 64) return;
-      this.osso(f.tipo, cx, cy);
+      this.osso(f.tipo, cx, cy, f.enterrado);
       if (this.marcado(i)) this.bandeira(cx + 18, cy - 4, t);
     });
   }
-  osso(tipo, cx, cy) {
+  osso(tipo, cx, cy, enterrado = false) {
     const ctx = this.m.ctx, px = (a, b, w = 1, h = 1) => this.m.px(Math.round(a), Math.round(b), w, h);
     const OSSO = "#efe4c8", SOMBRA = "#b8a47e", FUNDO = "#c9a45e";
     ctx.fillStyle = FUNDO; // areia remexida em volta
     for (let dy = -7; dy <= 7; dy++) { const w = Math.round(30 * Math.sqrt(1 - (dy / 8) ** 2)); px(cx - w, cy + dy, w * 2, 1); }
+    if (enterrado) { // quase todo debaixo da areia: só umas pontas aparecendo (mais difícil de achar)
+      ctx.fillStyle = "#dcbc78";
+      for (let dy = -5; dy <= 5; dy++) { const w = Math.round(24 * Math.sqrt(1 - (dy / 6) ** 2)); px(cx - w, cy + dy, w * 2, 1); }
+      ctx.fillStyle = "#c9a45e"; for (let k = 0; k < 5; k++) px(cx - 20 + k * 9, cy + (k % 2 ? 2 : -2), 6, 1); // ondinhas de areia
+      const pontas = { costelas: [[-12, 0], [-6, -1], [0, -2], [6, -1], [12, 0]], cranio: [[-4, -1], [2, -2], [8, 0]], espinha: [[-14, 1], [-8, 0], [-2, 1], [4, 0], [10, 1]],
+        presa: [[-6, 0]], asa: [[-10, 0], [-3, -1], [4, -1], [11, 0]], cauda: [[-12, 1], [-6, 0], [0, 1], [6, 0], [12, 1]] }[tipo] || [[0, 0]];
+      for (const [dx, dy] of pontas) {
+        const hgt = tipo === "presa" ? 9 : tipo === "cranio" ? 3 : 4;
+        ctx.fillStyle = SOMBRA; px(cx + dx + 1, cy + dy - hgt + 1, 2, hgt);
+        ctx.fillStyle = OSSO; px(cx + dx, cy + dy - hgt, 2, hgt);
+        if (tipo === "presa") for (let s = 0; s < 6; s++) px(cx + dx + 2 + s, cy + dy - hgt - Math.round(s * 0.5), 2, 1);
+      }
+      if (tipo === "cranio") { ctx.fillStyle = OSSO; px(cx - 6, cy - 3, 14, 3); ctx.fillStyle = "#3a2a1a"; px(cx - 2, cy - 3, 3, 2); }
+      return;
+    }
+    if (tipo === "presa") { // presa gigante curvada saindo da areia
+      for (let s = 0; s < 22; s++) {
+        const x = cx - 10 + s, y = cy - Math.round(Math.sin((s / 22) * 2.4) * 16), w = Math.max(1, 4 - Math.floor(s / 6));
+        ctx.fillStyle = SOMBRA; px(x, y + w, 1, 1);
+        ctx.fillStyle = OSSO; px(x, y, 1, w);
+      }
+      ctx.fillStyle = FUNDO; px(cx - 14, cy, 8, 2);
+      return;
+    }
+    if (tipo === "asa") { // ossos da asa de um dragão antigo, abertos como um leque
+      ctx.fillStyle = SOMBRA; px(cx - 16, cy + 1, 10, 2);
+      ctx.fillStyle = OSSO; px(cx - 16, cy, 10, 2);
+      for (let k = 0; k < 5; k++) {
+        const ang = -2.6 + k * 0.42;
+        for (let s = 0; s < 18; s++) { ctx.fillStyle = s > 15 ? SOMBRA : OSSO; px(cx - 8 + Math.cos(ang) * s * -1.1, cy + Math.sin(ang) * s * 0.8, 1, 1); }
+      }
+      return;
+    }
+    if (tipo === "cauda") { // cauda comprida, as vértebras diminuindo até a ponta
+      for (let k = 0; k < 14; k++) {
+        const x = cx - 24 + k * 4, y = cy + Math.round(Math.sin(k * 0.5) * 4), w = Math.max(1, 4 - Math.floor(k / 4));
+        ctx.fillStyle = SOMBRA; px(x, y + 1, w, w);
+        ctx.fillStyle = OSSO; px(x, y, w, w); if (k % 2 === 0) px(x + 1, y - 2, 1, 2);
+      }
+      return;
+    }
     if (tipo === "costelas") {
       ctx.fillStyle = SOMBRA; px(cx - 22, cy + 1, 44, 2);
       ctx.fillStyle = OSSO; px(cx - 22, cy, 44, 2);

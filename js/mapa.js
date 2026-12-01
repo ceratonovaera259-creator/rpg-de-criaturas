@@ -273,7 +273,7 @@ function criarSprites() {
 const MW = 32; // largura da montanha em pixels de arte (passa 8px para cada lado do tile)
 const VARIANTES_M = 6;
 const ROCHAS_M = { // da mais clara para a mais escura; "neve" = fração da altura coberta de neve
-  cinza: { r: pal("#d3d0c8", "#aeaba3", "#8a877f", "#66645e", "#45443f"), neve: 0.17 },
+  cinza: { r: pal("#d3d0c8", "#aeaba3", "#8a877f", "#66645e", "#45443f"), neve: 0 }, // Parte 13: neve só perto do gelo ("neve")
   neve: { r: pal("#b9bfcc", "#8f96a5", "#6b7181", "#4c5061", "#333646"), neve: 0.45 },
   arenito: { r: pal("#f2cd90", "#dba868", "#b98249", "#8f5f33", "#603f22"), neve: 0 },
   basalto: { r: pal("#9c7f72", "#6f5a50", "#43352f", "#2d2220", "#1a1210"), neve: 0 },
@@ -662,10 +662,11 @@ export class Mapa {
         if (onda < -0.75) return p[0];
         return r < 0.04 ? p[0] : p[1];
       }
-      case RV: { // ravina: borda de pedra descendo para o escuro
+      case RV: { // ravina: borda de pedra descendo para o escuro (no deserto, paredes de arenito)
         const k = prof(X, Y, RV);
-        if (k === 1) return rgb("#5a524a");
-        if (k === 2) return rgb("#2e2824");
+        const areia = this.perto2(X >> 4, Y >> 4, "Dd");
+        if (k === 1) return rgb(areia ? (r < 0.5 ? "#b88a4c" : "#a07440") : "#5a524a");
+        if (k === 2) return rgb(areia ? (Math.sin(Y * 1.3) > 0.3 ? "#6e4a28" : "#5a3a20") : "#2e2824");
         return r < 0.03 ? p[3] : p[k === 3 ? 2 : 0];
       }
       case ES: {
@@ -805,8 +806,10 @@ export class Mapa {
           pintar(cx + 3, cy + 2, "#2f7a32", g); pintar(cx + 2, cy + 3, "#2f7a32", g);
           pintar(cx, cy + 5, "#c49d55", g); pintar(cx + 1, cy + 5, "#c49d55", g); pintar(cx + 2, cy + 5, "#d8b56a", g);
         }
+        this.enfeitesDeAreia(x, y, R, lugar, pintar, g);
         break;
       }
+      case "d": this.enfeitesDeAreia(x, y, R, lugar, pintar, g); break;
       case "N": {
         if (R(0) < 0.08) { // pedra com neve
           const [sx, sy] = lugar(1);
@@ -940,6 +943,29 @@ export class Mapa {
 
   // Rachaduras grandes no chão do vulcão: linhas em zigue-zague, com galhos, mostrando que o
   // chão pode abrir. O brilho de lava lá dentro pulsa (ver animarChao).
+  // Parte 13: ossinhos, arbustos secos, rastros de bicho e pedras meio enterradas na areia
+  enfeitesDeAreia(x, y, R, lugar, pintar, g) {
+    if (R(5) < 0.035) { // ossinhos de um bicho pequeno
+      const [bx, by] = lugar(5, 2);
+      pintar(bx, by, "#efe4c8", g); pintar(bx + 1, by, "#efe4c8", g); pintar(bx + 2, by, "#efe4c8", g); pintar(bx + 1, by + 1, "#b8a47e", g);
+      pintar(bx + 4, by + 1, "#efe4c8", g); pintar(bx + 5, by + 1, "#efe4c8", g); pintar(bx + 4, by + 2, "#b8a47e", g);
+    }
+    if (R(6) < 0.06) { // arbusto seco
+      const [sx, sy] = lugar(4, 3);
+      for (const [dx, dy] of [[0, 0], [1, -1], [2, -2], [-1, -1], [-2, -2], [1, -3], [-1, -3], [0, -2], [3, -1]]) pintar(sx + dx, sy + dy, (dx + dy) % 2 ? "#8a6a3a" : "#a8844a", g);
+      pintar(sx, sy + 1, "#b08a50", g);
+    }
+    if (R(7) < 0.05) { // rastro de lagarto atravessando
+      const [rx, ry] = lugar(10, 2);
+      for (let i = 0; i < 10; i += 2) { pintar(rx + i, ry + (i % 4 ? 1 : -1), "#b8945a", g); pintar(rx + i + 1, ry, "#c9a666", g); }
+    }
+    if (R(8) < 0.04) { // pedra meio enterrada
+      const [px2, py2] = lugar(3, 2);
+      pintar(px2, py2, "#9a7a4a", g); pintar(px2 + 1, py2, "#b8955e", g); pintar(px2 + 2, py2, "#8a6a3a", g);
+      pintar(px2 + 1, py2 - 1, "#d4b47a", g); pintar(px2, py2 + 1, "#e8cc90", g); pintar(px2 + 2, py2 + 1, "#e8cc90", g);
+    }
+  }
+
   calcularRachaduras() {
     const larg = this.m.largura;
     const marcar = (X, Y, miolo) => {
@@ -1300,7 +1326,61 @@ export class Mapa {
         }
         break;
       }
-      case "N": { // neve cintilando
+      // ---------- Parte 13: chão mais vivo ----------
+      case "d": { // dunas: a areia escorrendo da crista com o vento
+        if (h(x, y, 400) > 0.45) break;
+        for (let i = 0; i < 2; i++) {
+          const fase = (t * 0.55 + h(x, y, 401 + i)) % 1;
+          if (fase > 0.7) continue;
+          const by = Y0 + 2 + Math.floor(h(x, y, 403 + i) * 12), bx = X0 + Math.floor(fase / 0.7 * 18) - 2;
+          if (this.soloEm(bx, by) !== DU) continue;
+          const a = Math.sin((fase / 0.7) * Math.PI);
+          ctx.fillStyle = `rgba(255,236,180,${(a * 0.8).toFixed(2)})`; this.px(bx, by, 3, 1);
+          ctx.fillStyle = `rgba(255,236,180,${(a * 0.35).toFixed(2)})`; this.px(bx - 3, by + (i ? 1 : 0), 2, 1);
+        }
+        break;
+      }
+      case "D": { // areia: grãos rolando e o brilho do sol nos cristais de quartzo
+        const fase = (t * 0.4 + h(x, y, 405)) % 1;
+        if (h(x, y, 406) < 0.18 && fase < 0.5) {
+          const bx = X0 + Math.floor(fase * 2 * 14) + 1, by = Y0 + 4 + Math.floor(h(x, y, 407) * 10);
+          if (this.soloEm(bx, by) === AR) {
+            ctx.fillStyle = "rgba(160,120,60,.7)"; this.px(bx, by);
+            ctx.fillStyle = "rgba(255,240,190,.45)"; this.px(bx - 2, by, 2, 1);
+          }
+        }
+        const brilho = (t * 0.3 + h(x, y, 408)) % 1;
+        if (h(x, y, 409) < 0.2 && brilho < 0.05) {
+          const bx = X0 + 2 + Math.floor(h(x, y, 410) * 12), by = Y0 + 2 + Math.floor(h(x, y, 411) * 12);
+          if (this.soloEm(bx, by) === AR) { ctx.fillStyle = "#fffbe8"; this.px(bx, by); ctx.fillStyle = "rgba(255,250,220,.5)"; this.px(bx - 1, by); this.px(bx + 1, by); }
+        }
+        break;
+      }
+      case "v": { // ravina: fiozinhos de areia ou pedrinhas caindo lá para o fundo
+        if (h(x, y, 412) > 0.4) break;
+        const fase = (t * 0.8 + h(x, y, 413)) % 1;
+        const bx = X0 + 3 + Math.floor(h(x, y, 414) * 10);
+        const areia = this.perto2(x, y, "Dd");
+        ctx.fillStyle = areia ? `rgba(230,196,130,${(0.9 - fase).toFixed(2)})` : `rgba(140,130,120,${(0.9 - fase).toFixed(2)})`;
+        this.px(bx, Y0 + Math.floor(fase * 14), 1, areia ? 3 : 1);
+        break;
+      }
+      case "J": { // desfiladeiro: poeira caindo dos paredões
+        if (h(x, y, 415) > 0.12) break;
+        const fase = (t * 0.5 + h(x, y, 416)) % 1;
+        if (fase > 0.6) break;
+        const bx = X0 + 2 + Math.floor(h(x, y, 417) * 12);
+        ctx.fillStyle = `rgba(190,110,80,${(0.7 - fase).toFixed(2)})`;
+        this.px(bx, Y0 + Math.floor(fase * 20) - 2); this.px(bx + 1, Y0 + Math.floor(fase * 20));
+        break;
+      }
+      case "N": { // neve cintilando (e, Parte 13, a neve fina correndo rente ao chão com o vento)
+        if (h(x, y, 418) < 0.12) {
+          const f = (t * 0.7 + h(x, y, 419)) % 1;
+          const by = Y0 + 4 + Math.floor(h(x, y, 420) * 10), bx = X0 + Math.floor(f * 20) - 2;
+          ctx.fillStyle = `rgba(255,255,255,${(Math.sin(f * Math.PI) * 0.55).toFixed(2)})`;
+          this.px(bx, by, 4, 1); this.px(bx + 2, by - 1, 2, 1);
+        }
         const fase = (t * 0.35 + h(x, y, 93)) % 1;
         if (fase > 0.07) break;
         const bx = X0 + 2 + Math.floor(h(x, y, 94) * 12), by = Y0 + 2 + Math.floor(h(x, y, 95) * 12);
@@ -1546,7 +1626,8 @@ export class Mapa {
     else if (s === CI) {
       const borda = perto(2, (a, b) => ![CI, LA, AG].includes(this.soloT[b][a]));
       spr = borda || r < 0.35 ? pega(A.queimada) : r < 0.68 ? pega(A.rochaVulcanica) : pega(A.lavaEndurecida);
-    } else if (soloPerto(CI, 2)) spr = pega(A.queimada); // transição para o vulcão
+    } else if (soloPerto(CI, 3)) spr = pega(A.queimada); // transição para o vulcão
+    else if (soloPerto(AR, 3) || soloPerto(DU, 3)) spr = pega(A.seca); // Parte 13: transição para o deserto, sem árvore verde
     else if (neve || soloPerto(NE, 2)) spr = pega(A.pinheiroPoucaNeve);
     else if (s === FL) {
       if (soloPerto(GR, 2)) spr = hibrida();
