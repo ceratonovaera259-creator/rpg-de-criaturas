@@ -52,6 +52,7 @@ const VISUAIS = {
 const PALETA_FIXA = { K: "#1f1a24", M: "#a04a4a", ".": null };
 
 const cacheSpr = new Map();
+export function spriteMorador(visual, piscando) { return sprite(visual, piscando); }
 function sprite(visual, piscando) {
   const chave = visual + piscando;
   if (cacheSpr.has(chave)) return cacheSpr.get(chave);

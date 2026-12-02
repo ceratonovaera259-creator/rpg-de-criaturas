@@ -10,6 +10,7 @@
 import { desenharPersonagem } from "./personagem.js";
 import { criarArvores, MUSGO, RAIZ } from "./arvores.js";
 import { criarConstrucoes } from "./construcoes.js";
+import { luz } from "./dia.js";
 
 const P = 16;          // pixels de arte por tile
 const ESC = 3;         // ampliação
@@ -1137,6 +1138,32 @@ export class Mapa {
     this.desenharPlacas();
     ctx.restore();
     this.ambiente?.desenharTom();
+    this.desenharNoite(camX, camY);
+  }
+
+  // Beta 4.0 · Parte 2: dia e noite também na visão de cima (escuro em volta, mais claro perto do Yanjiro)
+  desenharNoite(camX, camY) {
+    const L = luz(), ctx = this.ctx;
+    if (L.crepusculo > 0.02) {
+      ctx.fillStyle = `rgba(255,120,50,${(0.12 * L.crepusculo * (1 - L.noite * 0.5)).toFixed(3)})`;
+      ctx.fillRect(0, 0, this.w, this.h);
+    }
+    if (L.noite < 0.02) return;
+    const jx = this.vis.x * T + T / 2 - camX, jy = this.vis.y * T + T / 2 - camY;
+    const gr = ctx.createRadialGradient(jx, jy, 40, jx, jy, 340);
+    gr.addColorStop(0, `rgba(8,12,40,${(0.2 * L.noite).toFixed(3)})`);
+    gr.addColorStop(1, `rgba(8,12,40,${(0.58 * L.noite).toFixed(3)})`);
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, this.w, this.h);
+  }
+
+  // Beta 4.0: na primeira pessoa o mapa não desenha nada, só mantém o mundo vivo em volta do Yanjiro
+  // (x, y = posição livre dele, em tiles; a câmera "de cima" fica maior para os bichos nascerem mais longe)
+  atualizarPrimeiraPessoa(dt, t, x, y) {
+    this.vis = { x: x - 0.5, y: y - 13 / 16 };
+    const lado = 32 * P;
+    this.cam = { x: x * P - lado / 2, y: y * P - lado / 2, w: lado, h: lado };
+    this.ambiente?.atualizar(dt, t);
   }
 
   // Quando o jogador chega perto de uma placa, mostra para onde vai cada caminho

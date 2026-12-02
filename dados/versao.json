@@ -1,13 +1,11 @@
 {
- "versao": "3.0-parte1+2.0-parte13",
+ "versao": "4.0",
  "novidades": [
-  "BETA 2.0 PARTE 13: o DESERTO agora é o maior bioma do mapa! Atrás do Deserto Dourado começa o Grande Deserto.",
-  "Mar de Dunas bem maior, um Oásis Escondido, ravinas, montes de areia e 7 fósseis novos (uns quase todos enterrados).",
-  "Bichos novos na areia: dragões do deserto no céu, golens de areia, camelos, cavalos, avestruzes, emas e os grazius (que vivem em tocas!).",
-  "De vez em quando cai uma TEMPESTADE DE AREIA, e redemoinhos de poeira passeiam pelo deserto.",
-  "Cada criatura tem a sua própria Investida, envolta no próprio poder (fogo, água, folhas, raios, gelo, pedras, areia...).",
-  "Divisas arrumadas: sem árvores verdes entre os biomas, sem picos nevados no meio do campo, e a miragem longe da vila.",
-  "O chão ficou mais vivo: areia escorrendo das dunas, neve correndo com o vento, poeira caindo nas ravinas e no desfiladeiro.",
-  "Celular: o diário agora tem o botão \"Fechar diário\" (não precisa mais do botão voltar do celular)."
+  "BETA 4.0: PRIMEIRA PESSOA! Aperte V (ou o botão V no celular) para ver o mundo pelos olhos do Yanjiro. V de novo volta para a visão de cima.",
+  "O mundo fica \"3D feito de 2D\": árvores, montanhas, casas, bichos, seres, dragões e fósseis de pé, com neblina ao longe e um minimapa no canto.",
+  "DIA E NOITE: um dia dura 24 minutos. Sol, lua, estrelas, nuvens e pôr do sol. De noite a lava brilha e os vaga-lumes aparecem.",
+  "Clima de cada lugar: neve nos Picos, cinzas e brasas no Vulcão, folhas na floresta, poeira no deserto, chuva e raios no Planalto.",
+  "Mira: falar com os moradores, batalhar com as criaturas (elas pulam em você!) e fotografar só o que está na sua frente.",
+  "No PC: WASD anda, A/D vão de lado, o mouse vira (clique na tela). No celular: o analógico anda e arrastar o dedo na tela vira a cabeça."
  ]
 }

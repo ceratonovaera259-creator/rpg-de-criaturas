@@ -1057,9 +1057,10 @@ export class Ambiente {
 
   // Beta 3.0 (câmera): o que dá para fotografar agora na tela.
   // ref = o próprio bicho/lugar (para a mesma foto não contar duas vezes).
-  alvosNaTela() {
+  // (a primeira pessoa passa o próprio "naTela": só o que está na frente, perto e sem nada tampando)
+  alvosNaTela(visivel = null) {
     const c = this.m.cam, lista = [];
-    const naTela = (x, y) => x >= c.x && x <= c.x + c.w && y >= c.y + 8 && y <= c.y + c.h;
+    const naTela = visivel || ((x, y) => x >= c.x && x <= c.x + c.w && y >= c.y + 8 && y <= c.y + c.h);
     for (const b of this.bichos) {
       if (b.a < 0.3 || !naTela(b.x, b.y)) continue;
       const alvo = b.tipo.selvagem ? b.especie : b.nome;
@@ -1223,60 +1224,8 @@ export class Ambiente {
     this.desenharFixos(linha, t);
     this.moradores?.desenharLinha(linha, t);
     for (const b of this.bichos) {
-      const tipo = b.tipo;
-      if (tipo.voa || tipo.pula || Math.floor((b.y - 1) / 16) !== linha) continue;
-      if (tipo.vulto) { this.desenharVulto(b, t); continue; }
-      ctx.globalAlpha = b.a;
-      let spr = this.spr[b.nome], dy = 0, dx = 0;
-      if (tipo.selvagem) { this.desenharSelvagem(b); continue; }
-      if (tipo.rola) {
-        spr = this.spr.rolo;
-        dy = -Math.abs(Math.sin(b.fase * 5)) * 5;
-        this.sombraChao(b.x, b.y, 6);
-        const lado = Math.floor(b.fase * 7) % 2 ? "e" : "d";
-        this.blit(spr[lado], b.x - spr.w / 2, b.y - spr.h + dy, spr.w, spr.h);
-        continue;
-      }
-      if (tipo.agua) { // pato: balança na água e deixa um rastro
-        dy = Math.round(Math.sin(b.fase * 2.2));
-        ctx.fillStyle = "rgba(214,236,255,.55)";
-        if (b.estado !== "parado") {
-          this.m.px(b.x - b.dir * 7, b.y + 1, 2, 1);
-          this.m.px(b.x - b.dir * 10, b.y + 2, 2, 1);
-        }
-        this.m.px(b.x - 5, b.y + 1, 10, 1);
-        const lado = b.dir > 0 ? "d" : "e";
-        this.blitParcial(spr[lado], b.x - spr.w / 2, b.y - spr.h + 2 + dy, spr.w, spr.h - 1);
-        continue;
-      }
-      const movendo = b.estado === "andando" || b.estado === "fugindo";
-      if (tipo.anda === "salta" && movendo) dy = -Math.max(0, Math.sin(b.fase * 9)) * 4;
-      if (tipo.anda === "corre" && movendo) dy = -(Math.floor(b.fase * 14) % 2);
-      if (tipo.anda === "ginga") dx = movendo ? (Math.floor(b.fase * 4) % 2 ? 1 : -1) : 0;
-      if (b.nome === "lagarto" && movendo && Math.floor(b.fase * 12) % 2) spr = this.spr.lagarto2;
-      if (b.nome === "grazius") {
-        spr = this.spr.grazius[b.cor][movendo && Math.floor(b.fase * 10) % 2 ? 1 : 0];
-        if (b.estado === "saindo" || b.estado === "entrando") { // metade do corpo ainda dentro do buraco
-          const p = b.estado === "saindo" ? 1 - b.timer / 1.2 : b.timer / 0.6;
-          const vis = Math.max(1, Math.round(spr.h * p));
-          this.blitParcial(spr[b.dir > 0 ? "d" : "e"], b.x - spr.w / 2, b.y - vis, spr.w, vis);
-          continue;
-        }
-      }
-      if (tipo.anda === "trota" && movendo) dy = -(Math.floor(b.fase * 8) % 2);
-      if (tipo.anda === "pula" && movendo) dy = -Math.round(Math.max(0, Math.sin(b.fase * 12)) * 2);
-      if (b.estado === "bebendo") {
-        if (this.spr[b.nome + "Bebe"]) spr = this.spr[b.nome + "Bebe"];
-        else dy = Math.floor(b.fase * 2) % 2; // abaixa a cabeça
-      }
-      if (b.estado === "descansando") { // deitado na sombra: só a parte de cima aparece acima do mato
-        const corte = Math.min(4, Math.floor(spr.h / 3));
-        this.blitParcial(spr[b.dir > 0 ? "d" : "e"], b.x - spr.w / 2, b.y - spr.h + corte, spr.w, spr.h - corte);
-        continue;
-      }
-      this.sombraChao(b.x, b.y, Math.ceil(spr.w * 0.35));
-      const lado = b.dir > 0 ? "d" : "e";
-      this.blit(spr[lado], b.x - spr.w / 2 + dx, b.y - spr.h + dy, spr.w, spr.h);
+      if (b.tipo.voa || b.tipo.pula || Math.floor((b.y - 1) / 16) !== linha) continue;
+      this.desenharBicho(b, t);
     }
     ctx.globalAlpha = 1;
     this.sob.desenharLinha(linha, t);
@@ -1285,20 +1234,7 @@ export class Ambiente {
   // Céu: peixes pulando, bichos voando, partículas e sombras das nuvens
   desenharAr(t) {
     const ctx = this.m.ctx, m = this.m;
-    for (const b of this.bichos) {
-      if (b.tipo.pula && b.estado === "pulando") {
-        const spr = this.spr.peixe, alt = Math.sin(b.p * Math.PI) * 11;
-        this.blit(b.dir > 0 ? spr.d : spr.e, b.x - 3, b.y - 2 - alt, spr.w, spr.h);
-        continue;
-      }
-      const spr = this.sprVoo(b);
-      if (!spr) continue;
-      const { x, y } = this.posVoo(b);
-      ctx.globalAlpha = b.a;
-      const img = b.nome === "borboleta" ? spr[b.dir > 0 ? "d" : "e"] : spr.d;
-      this.blit(img, x - spr.w / 2, y - spr.h / 2 - (b.alt || 0), spr.w, spr.h);
-      ctx.globalAlpha = 1;
-    }
+    for (const b of this.bichos) this.desenharVoador(b);
 
     for (const q of this.particulas) {
       const vida = q.vida / q.max, a = Math.min(1, q.vida * 3, (1 - vida) * 3);
@@ -1532,6 +1468,81 @@ export class Ambiente {
       estado: "fugindo", ax: p.x + lado * 60, ay: p.y + 12 + rnd(-12, 12), timer: 1,
     });
     this.somDe("esquilo", p.x, p.y);
+  }
+
+  // um bicho do chão (a primeira pessoa também usa, um de cada vez)
+  desenharBicho(b, t) {
+    const ctx = this.m.ctx, tipo = b.tipo;
+    if (tipo.vulto) { this.desenharVulto(b, t); return; }
+    ctx.globalAlpha = b.a;
+    let spr = this.spr[b.nome], dy = 0, dx = 0;
+    if (tipo.selvagem) { this.desenharSelvagem(b); return; }
+    if (tipo.rola) {
+      spr = this.spr.rolo;
+      dy = -Math.abs(Math.sin(b.fase * 5)) * 5;
+      this.sombraChao(b.x, b.y, 6);
+      const lado = Math.floor(b.fase * 7) % 2 ? "e" : "d";
+      this.blit(spr[lado], b.x - spr.w / 2, b.y - spr.h + dy, spr.w, spr.h);
+      return;
+    }
+    if (tipo.agua) { // pato: balança na água e deixa um rastro
+      dy = Math.round(Math.sin(b.fase * 2.2));
+      ctx.fillStyle = "rgba(214,236,255,.55)";
+      if (b.estado !== "parado") {
+        this.m.px(b.x - b.dir * 7, b.y + 1, 2, 1);
+        this.m.px(b.x - b.dir * 10, b.y + 2, 2, 1);
+      }
+      this.m.px(b.x - 5, b.y + 1, 10, 1);
+      const lado = b.dir > 0 ? "d" : "e";
+      this.blitParcial(spr[lado], b.x - spr.w / 2, b.y - spr.h + 2 + dy, spr.w, spr.h - 1);
+      return;
+    }
+    const movendo = b.estado === "andando" || b.estado === "fugindo";
+    if (tipo.anda === "salta" && movendo) dy = -Math.max(0, Math.sin(b.fase * 9)) * 4;
+    if (tipo.anda === "corre" && movendo) dy = -(Math.floor(b.fase * 14) % 2);
+    if (tipo.anda === "ginga") dx = movendo ? (Math.floor(b.fase * 4) % 2 ? 1 : -1) : 0;
+    if (b.nome === "lagarto" && movendo && Math.floor(b.fase * 12) % 2) spr = this.spr.lagarto2;
+    if (b.nome === "grazius") {
+      spr = this.spr.grazius[b.cor][movendo && Math.floor(b.fase * 10) % 2 ? 1 : 0];
+      if (b.estado === "saindo" || b.estado === "entrando") { // metade do corpo ainda dentro do buraco
+        const p = b.estado === "saindo" ? 1 - b.timer / 1.2 : b.timer / 0.6;
+        const vis = Math.max(1, Math.round(spr.h * p));
+        this.blitParcial(spr[b.dir > 0 ? "d" : "e"], b.x - spr.w / 2, b.y - vis, spr.w, vis);
+        return;
+      }
+    }
+    if (tipo.anda === "trota" && movendo) dy = -(Math.floor(b.fase * 8) % 2);
+    if (tipo.anda === "pula" && movendo) dy = -Math.round(Math.max(0, Math.sin(b.fase * 12)) * 2);
+    if (b.estado === "bebendo") {
+      if (this.spr[b.nome + "Bebe"]) spr = this.spr[b.nome + "Bebe"];
+      else dy = Math.floor(b.fase * 2) % 2; // abaixa a cabeça
+    }
+    if (b.estado === "descansando") { // deitado na sombra: só a parte de cima aparece acima do mato
+      const corte = Math.min(4, Math.floor(spr.h / 3));
+      this.blitParcial(spr[b.dir > 0 ? "d" : "e"], b.x - spr.w / 2, b.y - spr.h + corte, spr.w, spr.h - corte);
+      return;
+    }
+    this.sombraChao(b.x, b.y, Math.ceil(spr.w * 0.35));
+    const lado = b.dir > 0 ? "d" : "e";
+    this.blit(spr[lado], b.x - spr.w / 2 + dx, b.y - spr.h + dy, spr.w, spr.h);
+  }
+
+  // peixe saltando ou bicho voando (devolve false se não é um deles)
+  desenharVoador(b) {
+    const ctx = this.m.ctx;
+    if (b.tipo.pula && b.estado === "pulando") {
+      const spr = this.spr.peixe, alt = Math.sin(b.p * Math.PI) * 11;
+      this.blit(b.dir > 0 ? spr.d : spr.e, b.x - 3, b.y - 2 - alt, spr.w, spr.h);
+      return true;
+    }
+    const spr = this.sprVoo(b);
+    if (!spr) return false;
+    const { x, y } = this.posVoo(b);
+    ctx.globalAlpha = b.a;
+    const img = b.nome === "borboleta" ? spr[b.dir > 0 ? "d" : "e"] : spr.d;
+    this.blit(img, x - spr.w / 2, y - spr.h / 2 - (b.alt || 0), spr.w, spr.h);
+    ctx.globalAlpha = 1;
+    return true;
   }
 
   desenharFixos(linha, t) {
@@ -1805,6 +1816,7 @@ export class Ambiente {
   }
 
   sombraChao(x, y, meio) {
+    if (this.semSombra) return; // na primeira pessoa a sombra deitada não faz sentido
     const ctx = this.m.ctx, a = ctx.globalAlpha;
     ctx.globalAlpha = a * 0.25;
     ctx.fillStyle = "#000";

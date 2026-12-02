@@ -7,6 +7,7 @@ import { Ambiente } from "./ambiente.js";
 import { Som } from "./som.js";
 import { BolsaDimensional } from "./bolsa.js";
 import { Moradores, desenharRetrato } from "./moradores.js";
+import { PrimeiraPessoa } from "./primeira.js";
 
 const $ = (id) => document.getElementById(id);
 { // o mundo é grande: avisa enquanto o chão é pintado
@@ -25,13 +26,33 @@ mapa.ambiente = new Ambiente(mapa, som, D.criaturas);
 const batalha = new TelaBatalha(D, (novo) => aplicarEstado(novo));
 const moradores = new Moradores(mapa, D.missoes);
 mapa.ambiente.moradores = moradores;
+// Beta 4.0: primeira pessoa (tecla V). Cada tile novo vira um passo, igual ao andar normal.
+const fp = new PrimeiraPessoa($("tela"), mapa, moradores, D.criaturas, (dx, dy) => {
+  mapa.dir = dx ? (dx < 0 ? "esquerda" : "direita") : dy < 0 ? "cima" : "baixo";
+  mapa.posicionar(mapa.pos.x + dx, mapa.pos.y + dy);
+  som.passo(terrenoAqui());
+  pendentes.push(nomeDir(dx, dy));
+  enviarPassos();
+});
+fp.nomeAlvo = (a) => nomeAlvo(a);
+function alternarVisao() {
+  if (!estado || batalha.ativa) return;
+  pararDirecoes();
+  if (fp.ativa) { fp.desligar(); avisar("Visão de cima (V para voltar à primeira pessoa)"); }
+  else {
+    fp.ligar();
+    avisar(modoToque ? "Primeira pessoa! O analógico anda, arraste o dedo na tela para olhar. Botão V volta para a visão de cima."
+      : "Primeira pessoa! W/S andam, A/D vão de lado, setas ou mouse viram. V volta para a visão de cima.");
+  }
+  document.documentElement.classList.toggle("primeira", fp.ativa);
+}
 
 let estado = null;
 let ocupado = false;
 let menuAberto = false;
 const teclasDirecao = []; // pilha: a última tecla pressionada manda
 let dirToque = null;       // direção do analógico (celular)
-const pararDirecoes = () => { teclasDirecao.length = 0; dirToque = null; };
+const pararDirecoes = () => { teclasDirecao.length = 0; dirToque = null; if (typeof fp !== "undefined") fp.toque = null; };
 
 const VETOR = {
   cima: [0, -1], baixo: [0, 1], esquerda: [-1, 0], direita: [1, 0],
@@ -73,6 +94,7 @@ function atualizarHud() {
     $("nivel-yanjiro").querySelector(".cheio-xp").style.width = `${(100 * (y.xp - y.xp_nivel)) / (y.xp_proximo - y.xp_nivel)}%`;
   }
   $("bt-foto").classList.toggle("oculto", !estado.itens?.camera);
+  fp.temCamera = !!estado.itens?.camera;
 }
 
 // Faixa com o nome do lugar quando o jogador chega numa região nova
@@ -141,6 +163,7 @@ function tentarPasso() {
   const dir = dirToque || direcaoTeclado();
   const agora = performance.now();
   if (dir !== dirAntes) { dirAntes = dir; dirDesde = agora; }
+  if (fp.ativa) return; // na primeira pessoa quem anda é o primeira.js
   if (!dir || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto || !estado) return;
   const falta = Math.hypot(mapa.vis.x - mapa.pos.x, mapa.vis.y - mapa.pos.y);
   if (falta > QUASE_CHEGANDO) return; // termina o passo atual
@@ -245,6 +268,7 @@ function ligarModoToque() {
   if (modoToque) return;
   modoToque = true;
   document.documentElement.classList.add("toque");
+  fp.ligarToque($("tela"));
   ajustarEscala();
 }
 function ajustarEscala() { // o jogo (968×728) é encolhido ou ampliado para caber na tela
@@ -266,6 +290,7 @@ addEventListener("orientationchange", () => setTimeout(ajustarEscala, 200));
     const raio = r.width * 0.32, d = Math.hypot(dx, dy);
     if (d > raio) { dx *= raio / d; dy *= raio / d; }
     bola.style.transform = `translate(${dx}px, ${dy}px)`;
+    fp.toque = d < r.width * 0.08 ? null : { x: dx / raio, y: dy / raio }; // primeira pessoa: o vetor inteiro
     if (d < r.width * 0.16) { dirToque = null; return; } // zona morta no meio (maior: menos passo sem querer)
     const ang = Math.atan2(dy, dx);
     if (dirToque) { // "trava" na direção atual: só troca quando o dedo passa bem da divisa
@@ -277,7 +302,7 @@ addEventListener("orientationchange", () => setTimeout(ajustarEscala, 200));
     const setor = Math.round(ang / (Math.PI / 4));
     dirToque = OITO[(setor + 8) % 8];
   };
-  const soltar = () => { dirToque = null; bola.style.transform = ""; pad.classList.remove("segurando"); };
+  const soltar = () => { dirToque = null; fp.toque = null; bola.style.transform = ""; pad.classList.remove("segurando"); };
   pad.addEventListener("pointerdown", (e) => {
     e.preventDefault(); som.iniciar(); pad.setPointerCapture(e.pointerId); pad.classList.add("segurando"); ler(e);
   });
@@ -289,6 +314,8 @@ $("bt-time").onclick = alternarTime;
 $("bt-falar").onclick = () => { som.iniciar(); falar(); };
 $("bt-foto").onclick = () => { som.iniciar(); tirarFoto(); };
 $("bt-diario").onclick = () => { som.iniciar(); alternarDiario(); };
+$("bt-visao").onclick = () => { som.iniciar(); alternarVisao(); };
+fp.aoTocar = () => falar(); // tocar na tela mirando em alguém = botão E
 $("diario-fechar").onclick = fecharDiario;
 $("bt-bolsa").onclick = alternarBolsa;
 // Sair do jogo: só existe no app do celular (o APK põe window.AppAndroid); no navegador é só fechar a aba
@@ -310,6 +337,7 @@ addEventListener("keydown", (e) => {
   if ((e.key === "e" || e.key === "E") && !e.repeat) return falar();
   if ((e.key === "f" || e.key === "F") && !e.repeat) return tirarFoto();
   if ((e.key === "j" || e.key === "J") && !e.repeat) return alternarDiario();
+  if ((e.key === "v" || e.key === "V") && !e.repeat && !menuAberto && !bolsa.aberta && !diarioAberto) return alternarVisao();
   if (e.key === "Escape" && diarioAberto) return fecharDiario();
   const dir = TECLAS[e.key];
   if (dir) {
@@ -387,7 +415,33 @@ let conversa = null; // { d: diálogo do servidor, i: fala atual, npc }
 async function falar() {
   if (conversa) return botaoPrincipal();
   if (!estado || ocupado || batalha.ativa || menuAberto || bolsa.aberta || diarioAberto) return;
-  const id = moradores.perto(mapa.pos);
+  let id = null;
+  if (fp.ativa) { // primeira pessoa: quem está na mira (até 2 passos), senão quem está do lado
+    const mira = fp.npcNaMira();
+    if (mira?.perto) id = mira.id;
+    else if (!moradores.perto(mapa.pos)) {
+      const b = fp.naMira();
+      if (b?.tipo === "selvagem" && b.dist < 2.6) { // batalhar com quem está na frente: ela pula até o Yanjiro
+        // ela pula para um quadradinho do lado do Yanjiro com o mesmo chão de onde estava (o servidor confere isso)
+        const ox = Math.floor(b.ref.x / 16), oy = Math.floor((b.ref.y - 1) / 16), chao = mapa.tile(ox, oy);
+        const lados = [];
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const tx = mapa.pos.x + dx, ty = mapa.pos.y + dy;
+          if ((dx || dy) && mapa.tile(tx, ty) === chao) lados.push([Math.hypot(tx - ox, ty - oy), tx, ty]);
+        }
+        lados.sort((p, q) => p[0] - q[0]);
+        if (Math.max(Math.abs(ox - mapa.pos.x), Math.abs(oy - mapa.pos.y)) > 1) {
+          if (!lados.length) return avisar("Chegue mais perto da criatura para batalhar.");
+          Object.assign(b.ref, { x: lados[0][1] * 16 + 8, y: lados[0][2] * 16 + 12 });
+        }
+        if (!mapa.ambiente.aoEncostar(b.ref)) return;
+        mapa.ambiente.bichos = mapa.ambiente.bichos.filter((o) => o !== b.ref);
+        return;
+      }
+      if (mira) return avisar(`Chegue mais perto de ${mira.nome} para conversar.`);
+    }
+  }
+  id ??= moradores.perto(mapa.pos);
   if (!id) return avisar(`Não tem ninguém por perto. Chegue do lado de um morador e aperte ${tecla("E")}.`);
   ocupado = true;
   pararDirecoes();
@@ -478,11 +532,13 @@ async function tirarFoto() {
   if (!estado?.itens?.camera || tirando || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto) return;
   tirando = true;
   som.tocar("foto", 0.9);
-  const vistos = mapa.ambiente.alvosNaTela(), fosseis = moradores.fosseisPerto(mapa.pos);
+  const vistos = fp.ativa ? fp.alvosVisiveis() : mapa.ambiente.alvosNaTela();
+  const fosseis = fp.ativa ? fp.fosseisVisiveis() : moradores.fosseisPerto(mapa.pos);
   // a foto (polaroide no canto da tela)
   const pol = $("polaroide"), c = pol.querySelector("canvas"), g = c.getContext("2d");
   g.imageSmoothingEnabled = false;
-  g.drawImage($("tela"), 0, 0, 960, 720, 0, 0, c.width, c.height);
+  if (fp.ativa) g.drawImage(fp.baixo, 0, 0, fp.baixo.width, fp.baixo.height, 0, 0, c.width, c.height); // a foto sem a mira e o minimapa
+  else g.drawImage($("tela"), 0, 0, 960, 720, 0, 0, c.width, c.height);
   const nomes = [...new Set([...vistos.map((v) => nomeAlvo(v.alvo)), ...(fosseis.length ? ["Fóssil gigante"] : [])])];
   pol.querySelector("span").textContent = nomes.length ? nomes.slice(0, 2).join(" e ") : "Só paisagem";
   for (const id of ["flash", "polaroide"]) { const el = $(id); el.classList.add("oculto"); void el.offsetWidth; el.classList.remove("oculto"); }
@@ -647,12 +703,13 @@ let anterior = performance.now();
 function quadro(agora) {
   const dt = Math.max(0, Math.min(0.05, (agora - anterior) / 1000)); // o 1º quadro pode vir "antes" do relógio
   anterior = agora;
-  mapa.desenhar(dt, agora / 1000);
+  const semControle = !estado || batalha.ativa || bolsa.aberta || conversa || diarioAberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
+  if (fp.ativa) fp.quadro(dt, agora / 1000, !semControle && !menuAberto && !ocupado && !estado?.batalha);
+  else mapa.desenhar(dt, agora / 1000);
   som.abafar(batalha.ativa || menuAberto || bolsa.aberta);
   if (batalhaAntes && !batalha.ativa) fimBatalha = agora;
   batalhaAntes = batalha.ativa;
   vigiarRegiao(agora);
-  const semControle = !estado || batalha.ativa || bolsa.aberta || conversa || diarioAberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
   $("bt-falar").classList.toggle("perto", !!(estado && moradores.perto(mapa.pos)));
   document.documentElement.classList.toggle("controles-off", semControle);
   if (semControle && dirToque) pararDirecoes();

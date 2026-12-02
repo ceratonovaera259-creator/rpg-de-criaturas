@@ -266,3 +266,7 @@ html.toque #diario-fechar { font-size: 20px; padding: 12px 40px; }
 .item small { display: block; opacity: .75; }
 .item button, .usar-em button { font: inherit; font-size: 12px; cursor: pointer; margin: 2px; }
 .usar-em { margin: -2px 0 8px 30px; font-size: 13px; }
+
+/* Beta 4.0: a linha de dicas do topo não quebra (corta com "..." se faltar espaço) */
+#hud { gap: 12px; }
+#hud .dica { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

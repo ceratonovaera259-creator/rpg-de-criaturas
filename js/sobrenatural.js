@@ -579,33 +579,39 @@ export class Sobrenatural {
     }
   }
 
+  desenharSaltador(b, t) { // ondinha onde ela está, ou o salto em arco
+    const ctx = this.m.ctx;
+    if (b.estado === "fundo") {
+      const r = 3 + ((t * 3) % 4);
+      ctx.fillStyle = "rgba(200,225,255,.45)";
+      this.m.px(Math.round(b.x - r), Math.round(b.y), Math.round(r * 2), 1);
+      return;
+    }
+    const alt = Math.sin(b.p * Math.PI) * 24, x = b.x + b.dir * 22 * b.p;
+    const spr = b.spr, img = b.dir > 0 ? spr.d : spr.e;
+    ctx.save();
+    const cx = Math.round(x) * 3, cy = Math.round(b.y - alt) * 3;
+    ctx.translate(cx, cy);
+    ctx.rotate((b.p - 0.5) * 1.6 * b.dir); // gira no ar, de cabeça pra cima e depois pra baixo
+    ctx.drawImage(img, -spr.w * 1.5, -spr.h * 1.5, spr.w * 3, spr.h * 3);
+    ctx.restore();
+  }
+
+  desenharAve(b) { // papagaios: corpo, asa batendo e cauda colorida
+    const ctx = this.m.ctx;
+    const asa = Math.floor(b.fase * 10) % 2;
+    const x = Math.round(b.x), y = Math.round(b.y - b.alt);
+    ctx.fillStyle = "rgba(0,0,0,.15)"; this.m.px(x - 3, Math.round(b.y), 6, 1);
+    ctx.fillStyle = b.cor[0]; this.m.px(x - 2, y, 5, 2);
+    ctx.fillStyle = b.cor[1]; this.m.px(x - 1, y + (asa ? -2 : 2), 3, asa ? 2 : 1);
+    ctx.fillStyle = b.cor[2]; this.m.px(x - 2 - b.dir * 2, y + 1, 2, 1); this.m.px(x - 3 - b.dir * 3, y + 2, 2, 1);
+    ctx.fillStyle = "#ffd83a"; this.m.px(x + b.dir * 3, y, 1, 1);
+  }
+
   desenharHabitats(t) {
     const ctx = this.m.ctx, a = this.a;
-    for (const b of this.saltadores) { // ondinha onde ela está, ou o salto em arco
-      if (b.estado === "fundo") {
-        const r = 3 + ((t * 3) % 4);
-        ctx.fillStyle = "rgba(200,225,255,.45)";
-        this.m.px(Math.round(b.x - r), Math.round(b.y), Math.round(r * 2), 1);
-        continue;
-      }
-      const alt = Math.sin(b.p * Math.PI) * 24, x = b.x + b.dir * 22 * b.p;
-      const spr = b.spr, img = b.dir > 0 ? spr.d : spr.e;
-      ctx.save();
-      const cx = Math.round(x) * 3, cy = Math.round(b.y - alt) * 3;
-      ctx.translate(cx, cy);
-      ctx.rotate((b.p - 0.5) * 1.6 * b.dir); // gira no ar, de cabeça pra cima e depois pra baixo
-      ctx.drawImage(img, -spr.w * 1.5, -spr.h * 1.5, spr.w * 3, spr.h * 3);
-      ctx.restore();
-    }
-    for (const b of this.aves) { // papagaios: corpo, asa batendo e cauda colorida
-      const asa = Math.floor(b.fase * 10) % 2;
-      const x = Math.round(b.x), y = Math.round(b.y - b.alt);
-      ctx.fillStyle = "rgba(0,0,0,.15)"; this.m.px(x - 3, Math.round(b.y), 6, 1);
-      ctx.fillStyle = b.cor[0]; this.m.px(x - 2, y, 5, 2);
-      ctx.fillStyle = b.cor[1]; this.m.px(x - 1, y + (asa ? -2 : 2), 3, asa ? 2 : 1);
-      ctx.fillStyle = b.cor[2]; this.m.px(x - 2 - b.dir * 2, y + 1, 2, 1); this.m.px(x - 3 - b.dir * 3, y + 2, 2, 1);
-      ctx.fillStyle = "#ffd83a"; this.m.px(x + b.dir * 3, y, 1, 1);
-    }
+    for (const b of this.saltadores) this.desenharSaltador(b, t);
+    for (const b of this.aves) this.desenharAve(b);
     if (this.raios.length) {
       const c = this.m.cam;
       for (const r of this.raios) {
@@ -692,42 +698,58 @@ export class Sobrenatural {
     const ctx = this.m.ctx;
     for (const s of this.seres) {
       if (Math.floor((s.y - 1) / 16) !== linha) continue;
-      ctx.globalAlpha = Math.max(0, s.a);
-      if (s.nome === "serpente") this.desenharSerpente(s, t);
-      else if (s.demonio) this.desenharDemonio(s.spr, s.x, s.y, s.dir, s.fase, s.estado === "andando");
-      else if (s.nome === "fantasma") {
-        const dy = Math.round(Math.sin(s.fase * 2) * 2) - 3;
-        ctx.globalAlpha = s.a * (0.55 + 0.15 * Math.sin(s.fase * 3));
-        this.a.blit(s.dir > 0 ? s.spr.d : s.spr.e, s.x - s.spr.w / 2, s.y - s.spr.h + dy, s.spr.w, s.spr.h);
-      } else if (s.nome.startsWith("golem")) {
-        const spr = this.spr[s.nome];
-        this.a.sombraChao(s.x, s.y, 7);
-        if (spr.translucido) ctx.globalAlpha = Math.max(0, s.a) * 0.82;
-        const dy = s.estado === "andando" ? -Math.round(Math.abs(Math.sin(s.fase * 3))) : 0;
-        this.a.blit(spr.d, s.x - spr.w / 2, s.y - spr.h + 1 + dy, spr.w, spr.h);
-        ctx.globalAlpha = Math.max(0, s.a) * (0.4 + 0.5 * Math.sin(t * 2 + s.fase));
-        ctx.fillStyle = spr.brilho;
-        for (const [rx, ry] of spr.runas) this.m.px(Math.round(s.x - spr.w / 2) + rx, Math.round(s.y - spr.h + 1 + dy) + ry);
-      } else {
-        const spr = this.spr[s.nome], movendo = s.estado === "andando" || s.estado === "guiando";
-        const q = movendo ? Math.floor(s.fase * (s.nome === "lobo" ? 5 : 9)) % 2 : 0;
-        this.a.sombraChao(s.x, s.y, Math.ceil(spr.w * 0.35));
-        ctx.globalAlpha = Math.max(0, s.a) * 0.92;
-        const dy = s.estado === "uivando" ? -1 : 0;
-        this.a.blit(s.dir > 0 ? spr.d[q] : spr.e[q], s.x - spr.w / 2, s.y - spr.h + 1 + dy, spr.w, spr.h);
-        // brilho em volta dos seres espirituais
-        ctx.globalAlpha = Math.max(0, s.a) * (0.12 + 0.06 * Math.sin(t * 2 + s.fase));
-        ctx.fillStyle = s.nome === "raposaHostil" ? "#ff5a7a" : "#9ae8ff";
-        this.m.px(Math.round(s.x - spr.w / 2) - 1, Math.round(s.y - spr.h + 2), spr.w + 2, spr.h - 2);
-        if (s.estado === "uivando") { ctx.globalAlpha = 0.6; ctx.fillStyle = "#e0f8ff"; this.m.px(Math.round(s.x + s.dir * 18), Math.round(s.y - spr.h - 2), 1, 1); }
-      }
-      ctx.globalAlpha = 1;
+      this.desenharSer(s, t);
     }
     for (const c of this.chefes) {
       if (c.ty !== linha) continue;
       const spr = this.spr.demonios[c.tipo];
       this.desenharDemonio(spr, c.x, c.y, 1, c.fase, false, !c.varanda);
     }
+  }
+
+  desenharSer(s, t) {
+    const ctx = this.m.ctx;
+    ctx.globalAlpha = Math.max(0, s.a);
+    if (s.nome === "serpente") this.desenharSerpente(s, t);
+    else if (s.demonio) this.desenharDemonio(s.spr, s.x, s.y, s.dir, s.fase, s.estado === "andando");
+    else if (s.nome === "fantasma") {
+      const dy = Math.round(Math.sin(s.fase * 2) * 2) - 3;
+      ctx.globalAlpha = s.a * (0.55 + 0.15 * Math.sin(s.fase * 3));
+      this.a.blit(s.dir > 0 ? s.spr.d : s.spr.e, s.x - s.spr.w / 2, s.y - s.spr.h + dy, s.spr.w, s.spr.h);
+    } else if (s.nome.startsWith("golem")) {
+      const spr = this.spr[s.nome];
+      this.a.sombraChao(s.x, s.y, 7);
+      if (spr.translucido) ctx.globalAlpha = Math.max(0, s.a) * 0.82;
+      const dy = s.estado === "andando" ? -Math.round(Math.abs(Math.sin(s.fase * 3))) : 0;
+      this.a.blit(spr.d, s.x - spr.w / 2, s.y - spr.h + 1 + dy, spr.w, spr.h);
+      ctx.globalAlpha = Math.max(0, s.a) * (0.4 + 0.5 * Math.sin(t * 2 + s.fase));
+      ctx.fillStyle = spr.brilho;
+      for (const [rx, ry] of spr.runas) this.m.px(Math.round(s.x - spr.w / 2) + rx, Math.round(s.y - spr.h + 1 + dy) + ry);
+    } else {
+      const spr = this.spr[s.nome], movendo = s.estado === "andando" || s.estado === "guiando";
+      const q = movendo ? Math.floor(s.fase * (s.nome === "lobo" ? 5 : 9)) % 2 : 0;
+      this.a.sombraChao(s.x, s.y, Math.ceil(spr.w * 0.35));
+      ctx.globalAlpha = Math.max(0, s.a) * 0.92;
+      const dy = s.estado === "uivando" ? -1 : 0;
+      this.a.blit(s.dir > 0 ? spr.d[q] : spr.e[q], s.x - spr.w / 2, s.y - spr.h + 1 + dy, spr.w, spr.h);
+      // brilho em volta dos seres espirituais
+      ctx.globalAlpha = Math.max(0, s.a) * (0.12 + 0.06 * Math.sin(t * 2 + s.fase));
+      ctx.fillStyle = s.nome === "raposaHostil" ? "#ff5a7a" : "#9ae8ff";
+      this.m.px(Math.round(s.x - spr.w / 2) - 1, Math.round(s.y - spr.h + 2), spr.w + 2, spr.h - 2);
+      if (s.estado === "uivando") { ctx.globalAlpha = 0.6; ctx.fillStyle = "#e0f8ff"; this.m.px(Math.round(s.x + s.dir * 18), Math.round(s.y - spr.h - 2), 1, 1); }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  desenharDragao(d) {
+    const ctx = this.m.ctx, spr = this.spr.dragoes[d.nivel], q = Math.floor(d.fase * 4) % 2;
+    if (!this.a.semSombra) {
+      ctx.globalAlpha = 0.18; ctx.fillStyle = "#000"; // sombra no chão
+      this.m.px(Math.round(d.x - 14), Math.round(d.y), 28, 3);
+    }
+    ctx.globalAlpha = 0.95;
+    this.a.blit(d.dir > 0 ? spr.d[q] : spr.e[q], d.x - spr.w / 2, d.y - d.alt - spr.h / 2, spr.w, spr.h);
+    ctx.globalAlpha = 1;
   }
 
   desenharDemonio(spr, x, y, dir, fase, andando, sombra = true) {
@@ -806,14 +828,7 @@ export class Sobrenatural {
       }
     }
     ctx.globalAlpha = 1;
-    for (const d of this.dragoes) {
-      const spr = this.spr.dragoes[d.nivel], q = Math.floor(d.fase * 4) % 2;
-      ctx.globalAlpha = 0.18; ctx.fillStyle = "#000"; // sombra no chão
-      this.m.px(Math.round(d.x - 14), Math.round(d.y), 28, 3);
-      ctx.globalAlpha = 0.95;
-      this.a.blit(d.dir > 0 ? spr.d[q] : spr.e[q], d.x - spr.w / 2, d.y - d.alt - spr.h / 2, spr.w, spr.h);
-      ctx.globalAlpha = 1;
-    }
+    for (const d of this.dragoes) this.desenharDragao(d);
     this.desenharHabitats(t);
     this.desenharNomes();
   }
