@@ -35,14 +35,17 @@ const fp = new PrimeiraPessoa($("tela"), mapa, moradores, D.criaturas, (dx, dy) 
   enviarPassos();
 });
 fp.nomeAlvo = (a) => nomeAlvo(a);
+if (location.search.includes("teste")) window.__teste = { fp, mapa, alternarVisao: () => alternarVisao() }; // só para os testes automáticos (?teste)
 function alternarVisao() {
   if (!estado || batalha.ativa) return;
   pararDirecoes();
+  // Parte 9: no celular a primeira pessoa ainda trava de vez em quando, então por enquanto ela é só do PC
+  if (!fp.ativa && modoToque) { avisar("A primeira pessoa por enquanto é só no computador. No celular ela volta numa próxima atualização!"); return; }
   if (fp.ativa) { fp.desligar(); avisar("Visão de cima (V para voltar à primeira pessoa)"); }
   else {
     fp.ligar();
-    avisar(modoToque ? "Primeira pessoa! O analógico anda, arraste o dedo na tela para olhar. Botão V volta para a visão de cima."
-      : "Primeira pessoa! W/S andam, A/D vão de lado, setas ou mouse viram. V volta para a visão de cima.");
+    avisar(modoToque ? "Primeira pessoa! O analógico anda, arraste o dedo na tela para olhar (pra cima e pra baixo também), pinça com dois dedos dá zoom. Botão V volta para a visão de cima."
+      : "Primeira pessoa! W/S andam, A/D vão de lado, mouse ou setas viram. Mouse ou PageUp/PageDown olham pra cima e pra baixo, rodinha ou +/- dão zoom. V volta para a visão de cima.");
   }
   document.documentElement.classList.toggle("primeira", fp.ativa);
 }

@@ -10,6 +10,10 @@ import { spriteCriatura } from "./sprites.js";
 import { spriteMorador } from "./moradores.js";
 import { AMBIENTES } from "./ambiente.js";
 import { luz } from "./dia.js";
+import { Relevo } from "./relevo.js";
+import { Voxels } from "./voxels.js";
+import { TEM_3D } from "./bichos3d.js";
+import { hashMapa } from "./mapa.js";
 
 // resolução interna (ampliada na tela de 960x720). Começa em 480x360 e baixa sozinha
 // se o aparelho não der conta (Parte 5: celulares mais fracos)
@@ -23,6 +27,26 @@ const NEBLINA0 = 5;              // a neblina começa aqui
 const VEL = 3.4, VEL_GIRO = 2.3; // tiles/s e radianos/s
 const RAIO = 0.24;               // "corpo" do Yanjiro para as colisões
 const P = 16, ESC = 3, CS = 256;
+
+// Beta 4.0 · Parte 6: árvores mais altas, textura, olhar pra cima/baixo, zoom e paisagem de verdade ao longe
+// quanto cada desenho cresce de pé [largura, altura] (as árvores ficavam baixinhas).
+// A montanha cresce pra cima mas afina: larga demais, ela tampava a tela inteira de perto.
+const ALTURA = { T: [1.6, 2.1], B: [1.7, 2.3], A: [1.3, 1.5], c: [1.1, 1.4] };
+const TEXTURA = new Set("TBAcRov".split(""));
+// Parte 8: árvores viram lâminas cruzadas (como um asterisco visto de cima), fixas no chão
+const ARVORES_X = new Set("TBA".split(""));
+// Parte 7: o que virou relevo de verdade (montanhas e pedras, casas, baús e poços) e não é mais figura em pé
+const NO_RELEVO = new Set("^hjXWHRUi".split(""));                // desenhos que ganham volume e textura
+const INCL_CIMA = 0.72, INCL_BAIXO = 0.58; // até onde dá para olhar pra cima/baixo (fração da altura da tela; Parte 10: antes 0,4)
+const ZOOM_MIN = 1, ZOOM_MAX = 2.6;
+const LONGE_SIL = 90;            // até onde se vê a silhueta das montanhas e florestas (em tiles)
+// altura (em tiles) do que aparece recortado no horizonte, preso no lugar dele no mapa
+const SIL_ALT = { "^": 2, T: 2.7, B: 3, A: 3.6, C: 5, c: 2, Y: 3.2, U: 2, R: 1.4, h: 2.9, j: 2.9, o: 2.6, i: 2.2 };
+const hash = (x, y) => {
+  let n = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+};
 
 // tiles que só pintam o chão (o resto tem um desenho em pé)
 const SO_CHAO = new Set("GFDNVL~.=EQJ,MdOwIPKkv".split(""));
@@ -58,6 +82,9 @@ export class PrimeiraPessoa {
     this.x = 0; this.y = 0; this.ang = 0;
     this.baixo = document.createElement("canvas"); // tela interna em baixa resolução
     this.g = this.baixo.getContext("2d");
+    this.zoom = 1;       // 1 = normal; maior = mais perto (o giro fica proporcionalmente mais lento)
+    this.incl = 0;       // olhar pra cima (+) ou pra baixo (-), em fração da altura da tela
+    this.dedos = new Map();
     this.resolucao(0);
     this.toque = null;   // analógico do celular: { x, y } de -1 a 1
     this.olhando = null; // dedo arrastando na tela para virar a cabeça
@@ -68,12 +95,25 @@ export class PrimeiraPessoa {
     this.balanco = 0;
     this.montarMinimapa();
 
-    addEventListener("keydown", (e) => { if (this.ativa) this.teclas.add(e.code); });
+    addEventListener("keydown", (e) => {
+      if (!this.ativa) return;
+      this.teclas.add(e.code);
+      if (e.code === "Home") this.incl = 0; // Home: olhar reto de novo
+      if (["PageUp", "PageDown", "Home", "Equal", "Minus", "NumpadAdd", "NumpadSubtract"].includes(e.code)) e.preventDefault();
+    });
     addEventListener("keyup", (e) => this.teclas.delete(e.code));
     addEventListener("blur", () => this.teclas.clear());
     addEventListener("mousemove", (e) => {
-      if (this.ativa && document.pointerLockElement === this.tela) this.ang += e.movementX * 0.0026;
+      if (!this.ativa || document.pointerLockElement !== this.tela) return;
+      this.ang += (e.movementX * 0.0026) / this.zoom;
+      this.olharVertical((-e.movementY * 0.0016) / this.zoom);
     });
+    // rodinha do mouse: zoom
+    canvas.addEventListener("wheel", (e) => {
+      if (!this.ativa) return;
+      e.preventDefault();
+      this.zoomar(e.deltaY < 0 ? 1.12 : 1 / 1.12);
+    }, { passive: false });
     canvas.addEventListener("click", () => {
       if (this.ativa && this.podeMover && document.pointerLockElement !== this.tela) this.tela.requestPointerLock?.();
     });
@@ -82,13 +122,31 @@ export class PrimeiraPessoa {
   resolucao(i) {
     this.nivelRes = i;
     [W, H] = RESOLUCOES[i];
-    F = W / 2 / PLANO;
+    this.aplicarZoom();
     this.baixo.width = W; this.baixo.height = H;
     this.img = this.g.createImageData(W, H);
     this.px32 = new Uint32Array(this.img.data.buffer);
+    this.zb = new Float32Array(W * H); // distância de cada pixel (o que está mais perto tampa o resto)
+  }
+  // o zoom estreita o campo de visão: tudo cresce junto, na mesma proporção
+  aplicarZoom() {
+    this.plano = PLANO / this.zoom;
+    F = W / 2 / this.plano;
+  }
+  zoomar(k) {
+    const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, this.zoom * k));
+    if (z === this.zoom) return;
+    this.zoom = z;
+    this.aplicarZoom();
+    this.avisoZoom = performance.now() + 1200;
+  }
+  olharVertical(d) {
+    if (!this.podeMover) return;
+    this.incl = Math.min(INCL_CIMA, Math.max(-INCL_BAIXO, this.incl + d));
   }
   // se os quadros estão demorando, desenha com menos pixels (só piora, nunca fica trocando)
   medir(ms) {
+    if (ms > 80) return; // um soluço (pintando um pedaço novo do chão, montando um modelo...) não é lentidão de verdade
     this.media = this.media == null ? ms : this.media * 0.95 + ms * 0.05;
     this.desdeTroca = (this.desdeTroca || 0) + 1;
     if (this.desdeTroca > 90 && this.media > 24 && this.nivelRes < RESOLUCOES.length - 1) {
@@ -104,19 +162,32 @@ export class PrimeiraPessoa {
     this.modoToque = true;
     if (this.nivelRes === 0) this.resolucao(1); // celular começa um pouco mais leve
     tela.style.touchAction = "none";
+    const distDedos = () => { const [a, b] = [...this.dedos.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
     tela.addEventListener("pointerdown", (e) => {
-      if (!this.ativa || e.pointerType === "mouse" || this.olhando) return;
-      this.olhando = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), andou: 0 };
+      if (!this.ativa || e.pointerType === "mouse") return;
+      this.dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { tela.setPointerCapture(e.pointerId); } catch {}
+      if (this.dedos.size === 2) { // dois dedos na tela: pinça = zoom
+        this.olhando = null;
+        this.pinca = { d: distDedos(), z: this.zoom };
+        return;
+      }
+      if (!this.olhando && this.dedos.size === 1) this.olhando = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), andou: 0 };
     });
     tela.addEventListener("pointermove", (e) => {
+      const d = this.dedos.get(e.pointerId);
+      if (d) { d.x = e.clientX; d.y = e.clientY; }
+      if (this.pinca && this.dedos.size === 2) { this.zoomar((this.pinca.z * distDedos() / this.pinca.d) / this.zoom); return; }
       const o = this.olhando;
       if (!o || o.id !== e.pointerId) return;
-      const dx = e.clientX - o.x;
-      o.x = e.clientX; o.andou += Math.abs(dx);
-      if (this.podeMover) this.ang += dx * 0.0075;
+      const dx = e.clientX - o.x, dy = e.clientY - o.y;
+      o.x = e.clientX; o.y = e.clientY; o.andou += Math.abs(dx) + Math.abs(dy);
+      if (this.podeMover) this.ang += (dx * 0.0075) / this.zoom; // de lado vira; pra cima/baixo inclina a cabeça
+      this.olharVertical((-dy * 0.0045) / this.zoom);
     });
     const soltar = (e) => {
+      this.dedos.delete(e.pointerId);
+      if (this.dedos.size < 2) this.pinca = null;
       const o = this.olhando;
       if (!o || o.id !== e.pointerId) return;
       this.olhando = null;
@@ -131,10 +202,14 @@ export class PrimeiraPessoa {
 
   ligar() {
     const m = this.mapa;
+    this.relevo ??= new Relevo(m);
+    this.vox ??= new Voxels(m, hashMapa);
     this.x = m.pos.x + 0.5; this.y = m.pos.y + 0.5;
     this.ang = { direita: 0, baixo: Math.PI / 2, esquerda: Math.PI, cima: -Math.PI / 2 }[m.dir] ?? 0;
     this.tile = { x: m.pos.x, y: m.pos.y };
     this.ativa = true;
+    this.incl = 0;
+    this.chaoSuave = null;
     this.teclas.clear();
   }
   desligar() {
@@ -165,8 +240,12 @@ export class PrimeiraPessoa {
       this.x = m.pos.x + 0.5; this.y = m.pos.y + 0.5; this.tile = { x: m.pos.x, y: m.pos.y };
     }
     if (!this.podeMover) { this.teclas.clear(); return; }
-    if (k.has("ArrowLeft")) this.ang -= VEL_GIRO * dt;
-    if (k.has("ArrowRight")) this.ang += VEL_GIRO * dt;
+    if (k.has("ArrowLeft")) this.ang -= (VEL_GIRO * dt) / this.zoom;
+    if (k.has("ArrowRight")) this.ang += (VEL_GIRO * dt) / this.zoom;
+    if (k.has("PageUp")) this.olharVertical(0.9 * dt);
+    if (k.has("PageDown")) this.olharVertical(-0.9 * dt);
+    if (k.has("Equal") || k.has("NumpadAdd")) this.zoomar(Math.exp(1.6 * dt));
+    if (k.has("Minus") || k.has("NumpadSubtract")) this.zoomar(Math.exp(-1.6 * dt));
     let fr = 0, lado = 0;
     if (k.has("KeyW") || k.has("ArrowUp")) fr++;
     if (k.has("KeyS") || k.has("ArrowDown")) fr--;
@@ -204,6 +283,7 @@ export class PrimeiraPessoa {
     const m = this.mapa;
     if (X < 0 || Y < 0 || X >= m.L || Y >= m.A) return 0;
     const ci = ((Y / CS) | 0) * m.ncx + ((X / CS) | 0);
+    if (ci === this.ultCi) { const u = this.ultD; return u[(Y % CS) * u.w + (X % CS)]; } // o mesmo pedaço da última vez (quase sempre)
     let d = this.chao.get(ci);
     if (!d) {
       const pc = m.pedacos[ci];
@@ -216,6 +296,7 @@ export class PrimeiraPessoa {
         return 0;
       }
     }
+    this.ultCi = ci; this.ultD = d;
     return d[(Y % CS) * d.w + (X % CS)];
   }
   pintarFaltando() {
@@ -237,7 +318,8 @@ export class PrimeiraPessoa {
     const larg = grande ? 288 : 72, alt = grande ? 288 : 96;
     const ox = tx * P + P / 2 - larg / 2, oy = ty * P + P - alt + (grande ? 32 : 8); // canto de cima-esquerda, em pixels de arte
     const cap = this.capturar(larg, alt, ox, oy, () => this.mapa.desenharObjeto(c, tx, ty));
-    const r = cap && { ...cap, wx: (ox + cap.x0 + cap.w / 2) / P, ergue: ty + 1 - (oy + cap.y0 + cap.h) / P };
+    const r = cap && { ...cap, wx: (ox + cap.x0 + cap.w / 2) / P, ergue: ty + 1 - (oy + cap.y0 + cap.h) / P, k: ALTURA[c] || [1, 1] };
+    if (r && TEXTURA.has(c)) r.c = this.texturizar(r.c, c, tx, ty);
     this.objetos.set(chave, r);
     if (this.objetos.size > 6000) this.objetos.clear();
     return r;
@@ -265,9 +347,41 @@ export class PrimeiraPessoa {
     out.getContext("2d").drawImage(cv, x0, y0, w, h, 0, 0, w, h);
     return { c: out, x0, y0, w, h };
   }
-  criatura(especie) {
-    if (!this.criat.has(especie)) this.criat.set(especie, spriteCriatura(especie, this.criaturas[especie], 44, 0));
-    return this.criat.get(especie);
+  // Parte 6: dá volume e textura ao desenho em pé, sem deixar de ser pixel art.
+  // O desenho dobra de resolução; a luz vem do alto à esquerda; as bordas ganham brilho e sombra;
+  // folhas ganham tufos, pedra ganha camadas. O padrão é preso ao tile, então não "anda" com o jogador.
+  texturizar(src, ch, tx, ty) {
+    const w = src.width, h = src.height, S = 2, W2 = w * S, H2 = h * S;
+    const sd = src.getContext("2d").getImageData(0, 0, w, h).data;
+    const out = document.createElement("canvas");
+    out.width = W2; out.height = H2;
+    const og = out.getContext("2d"), oi = og.createImageData(W2, H2), od = oi.data;
+    const folha = ch === "T" || ch === "B" || ch === "A", pedra = ch === "^" || ch === "R" || ch === "o" || ch === "v";
+    const al = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : sd[(y * w + x) * 4 + 3]);
+    for (let y = 0; y < H2; y++) {
+      const sy = (y / S) | 0, fy = y / H2;
+      for (let x = 0; x < W2; x++) {
+        const sx = (x / S) | 0, i = (sy * w + sx) * 4;
+        if (sd[i + 3] < 8) continue;
+        let k = 1.1 - 0.24 * (x / W2) - 0.1 * fy; // volume: lado esquerdo e topo mais claros
+        if (al(sx, sy - 1) < 8 || al(sx - 1, sy) < 8) k += 0.13; // borda que pega luz
+        if (al(sx + 1, sy) < 8 || al(sx, sy + 1) < 8) k -= 0.13; // borda na sombra
+        k += (hash(x + tx * 131, y + ty * 71) - 0.5) * 0.16;    // grão fino
+        if (folha) k += (hash((x >> 2) + tx * 17, (y >> 2) + ty * 29) - 0.5) * 0.18; // tufos de folhas
+        if (pedra) k += 0.07 * Math.sin(y * 0.5 + hash(x >> 3, ty) * 6) + (hash((x >> 3) + tx, (y >> 1) + ty) - 0.5) * 0.1; // camadas da rocha
+        const o = (y * W2 + x) * 4;
+        od[o] = Math.min(255, sd[i] * k); od[o + 1] = Math.min(255, sd[i + 1] * k); od[o + 2] = Math.min(255, sd[i + 2] * k);
+        od[o + 3] = sd[i + 3];
+      }
+    }
+    og.putImageData(oi, 0, 0);
+    return out;
+  }
+  criatura(especie, quadro = 0) {
+    const chave = especie + quadro;
+    // Parte 9: desenhada em 96 px (antes 44): o mesmo bicho da batalha, com todos os detalhes
+    if (!this.criat.has(chave)) this.criat.set(chave, spriteCriatura(especie, this.criaturas[especie], 96, quadro));
+    return this.criat.get(chave);
   }
   balao(marca) {
     this.baloes ??= {};
@@ -304,6 +418,10 @@ export class PrimeiraPessoa {
     this.dtUltimo = dt;
     if (!podeMover) this.soltarMouse();
     this.mover(dt);
+    // Parte 11: os olhos sobem e descem com o chão (nas dunas)
+    const alvo = this.relevo.chao(this.x, this.y);
+    this.chaoSuave = this.chaoSuave == null ? alvo : this.chaoSuave + (alvo - this.chaoSuave) * Math.min(1, dt * 10);
+    this.olho = OLHO + this.chaoSuave;
     this.mapa.atualizarPrimeiraPessoa(dt, t, this.x, this.y);
     const t0 = performance.now();
     this.desenhar(t);
@@ -311,26 +429,34 @@ export class PrimeiraPessoa {
   }
 
   desenhar(t) {
-    const m = this.mapa, px = this.px32;
+    const m = this.mapa, px = this.px32, zb = this.zb, rel = this.relevo;
     const dx = Math.cos(this.ang), dy = Math.sin(this.ang);
-    const plx = -dy * PLANO, ply = dx * PLANO;
-    const hor = H / 2 + Math.round(Math.sin(this.balanco) * 1.5); // o andar balança um pouquinho
+    const plx = -dy * this.plano, ply = dx * this.plano;
+    // olhar pra cima/baixo sobe/desce o horizonte; o andar balança um pouquinho
+    const hor = Math.round(H / 2 + this.incl * H + Math.sin(this.balanco) * 1.5);
+    this.hor = hor;
     this.luz = luz();
     const L = this.luz, noite = L.noite;
     const { alto, horiz } = this.coresDoLugar();
     const neb = horiz;
     this.neb = neb;
 
-    // céu
+    // céu (degradê) e, por cima, estrelas, sol, lua e nuvens; depois volta tudo para os pixels
     for (let y = 0; y < hor; y++) {
-      const k = y / hor, cor = pack(alto[0] + (horiz[0] - alto[0]) * k, alto[1] + (horiz[1] - alto[1]) * k, alto[2] + (horiz[2] - alto[2]) * k);
+      const k = Math.max(0, 1 - (hor - y) / (H / 2)), cor = pack(alto[0] + (horiz[0] - alto[0]) * k, alto[1] + (horiz[1] - alto[1]) * k, alto[2] + (horiz[2] - alto[2]) * k);
       px.fill(cor, y * W, (y + 1) * W);
     }
+    this.g.putImageData(this.img, 0, 0, 0, 0, W, Math.min(H, hor + 8));
+    this.desenharCeu(t, hor, alto, horiz);
+    const ceuAlt = Math.min(H, hor + 8);
+    if (ceuAlt > 0) px.set(new Uint32Array(this.g.getImageData(0, 0, W, ceuAlt).data.buffer), 0);
+    zb.fill(1e9);
+
     // chão em perspectiva (cada linha da tela é uma distância)
     const nebPack = pack(neb[0], neb[1], neb[2]);
     const r0x = dx - plx, r0y = dy - ply, r1x = dx + plx, r1y = dy + ply;
-    for (let y = hor; y < H; y++) {
-      const dist = (OLHO * F) / (y - hor + 0.5);
+    for (let y = Math.max(0, hor); y < H; y++) {
+      const dist = (this.olho * F) / (y - hor + 0.5);
       if (dist > LONGE) { px.fill(nebPack, y * W, (y + 1) * W); continue; }
       let n = (dist - NEBLINA0) / (LONGE - NEBLINA0);
       n = n < 0 ? 0 : n > 1 ? 1 : n * n * (3 - 2 * n);
@@ -342,6 +468,7 @@ export class PrimeiraPessoa {
       let wx = (this.x + r0x * dist) * P, wy = (this.y + r0y * dist) * P;
       const sx = ((r1x - r0x) * dist * P) / W, sy = ((r1y - r0y) * dist * P) / W;
       let o = y * W;
+      zb.fill(dist, o, o + W);
       for (let x = 0; x < W; x++, wx += sx, wy += sy, o++) {
         const X = wx | 0, Y = wy | 0;
         let c = this.pixelChao(X, Y), r, g, b;
@@ -351,7 +478,9 @@ export class PrimeiraPessoa {
           const k = COR_N[m.tile(X >> 4, Y >> 4)] || neb;
           r = k[0]; g = k[1]; b = k[2];
         }
-        let lr = sombra * lumR, lg = sombra * lumG, lb = sombra * lumB;
+        // Parte 7: sombra parada no chão (árvores, casas, pé das montanhas)
+        const sm = 1 - rel.sombraEm(X, Y) * 0.0039;
+        let lr = sombra * lumR * sm, lg = sombra * lumG * sm, lb = sombra * lumB * sm;
         if (r > 196 && b < 96 && g < 176) { // lava e brasas: pulsam e brilham no escuro
           const k = 1 + 0.16 * Math.sin(t * 3 + X * 0.21 + Y * 0.13);
           lr = lg = lb = sombra * k;
@@ -360,13 +489,24 @@ export class PrimeiraPessoa {
           lr *= k; lg *= k; lb *= k;
           if (((X * 7 + Y * 13 + ((t * 3) | 0) * 31) % 131) === 0) { r = g = b = 230; }
         }
+        if (dist < 5) { // Parte 11: grão fininho de perto (cada pixel do chão vira 4x4 pontinhos), para não ficar "quadradão"
+          const q = (Math.imul((wx * 4) | 0, 374761393) + Math.imul((wy * 4) | 0, 668265263)) | 0;
+          const gr = 1 + ((((Math.imul(q ^ (q >>> 13), 1274126177) >>> 24) & 255) / 255) - 0.5) * 0.14 * (1 - dist / 5);
+          lr *= gr; lg *= gr; lb *= gr;
+        }
         r *= lr; g *= lg; b *= lb;
         px[o] = pack((r > 255 ? 255 : r) * n1 + nr, (g > 255 ? 255 : g) * n1 + ng, (b > 255 ? 255 : b) * n1 + nb);
       }
     }
-    this.g.putImageData(this.img, 0, 0);
     this.pintarFaltando();
-    this.desenharCeu(t, hor, alto, horiz);
+    // Parte 7: montanhas, pedras, casas, baús e poços de verdade, presos no chão
+    rel.corChao = (X, Y) => this.pixelChao(X, Y);
+    const topo = rel.desenhar({ px, zb, W, H, hor, F, x: this.x, y: this.y, ang: this.ang, plano: this.plano,
+      olho: this.olho, longe: LONGE, neblina0: NEBLINA0, noite, neb, t });
+    this.desenharLonge(hor, horiz, topo);
+    // Parte 10: fósseis, flores, cogumelos, cactos... de verdade, feitos de cubinhos presos no chão
+    this.vv = { px, zb, W, H, hor, F, x: this.x, y: this.y, ang: this.ang, olho: this.olho, noite, neb, longe: LONGE, neblina0: NEBLINA0 };
+    this.desenharVoxels(this.vv, t);
 
     // tudo que fica em pé, do mais longe para o mais perto
     const lista = [];
@@ -376,92 +516,80 @@ export class PrimeiraPessoa {
       const prof = invDet * (-ply * rx + plx * ry);
       if (prof < 0.3 || prof > LONGE + 2) return null;
       const lat = invDet * (dy * rx - dx * ry);
-      return { prof, sx: (W / 2) * (1 + lat / prof) };
+      return { prof, sx: (W / 2) * (1 + lat / prof), base: rel.chao(wx, wy) };
     };
     this.orcamento = 60;
     const R = LONGE + 1, cx = Math.floor(this.x), cy = Math.floor(this.y);
     for (let ty = cy - R; ty <= cy + R; ty++) {
       for (let tx = cx - R; tx <= cx + R; tx++) {
         const ch = m.tile(tx, ty);
-        if (SO_CHAO.has(ch) || !m.dentro(tx, ty) || (tx === cx && ty === cy)) continue; // onde ele pisa (porta do centro de cura) não aparece
+        if (SO_CHAO.has(ch) || NO_RELEVO.has(ch) || !m.dentro(tx, ty) || (tx === cx && ty === cy)) continue; // onde ele pisa (porta do centro de cura) não aparece
         const p0 = projetar(tx + 0.5, ty + 0.5);
         if (!p0 || p0.sx < -W * 0.6 || p0.sx > W * 1.6) continue;
         const o = this.objeto(tx, ty);
         if (!o) continue;
         const p = projetar(o.wx, ty + 0.5);
         if (!p) continue;
-        lista.push({ prof: p.prof, sx: p.sx, img: o.c, w: o.w / P, h: o.h / P, ergue: o.ergue });
+        const w = (o.w / P) * o.k[0], h = (o.h / P) * o.k[1];
+        if (ARVORES_X.has(ch)) { // Parte 8: árvore de lâminas cruzadas, presa no chão (não gira com o jogador)
+          lista.push({ prof: p.prof, base: p.base, arvore: true, img: o.c, wx: o.wx, wy: ty + 0.5, w, h, ergue: o.ergue, giro: hash(tx, ty) * Math.PI, mata: ch === "B" });
+          continue;
+        }
+        lista.push({ prof: p.prof, sx: p.sx, base: p.base, img: o.c, w, h, ergue: o.ergue });
       }
     }
     for (const b of m.ambiente?.bichos || []) { // criaturas selvagens
       if (!b.tipo?.selvagem || !b.especie) continue;
       const p = projetar(b.x / P, b.y / P);
       if (!p) continue;
-      const pula = b.estado !== "parado" ? Math.abs(Math.sin(b.fase * 2)) * 0.12 : 0;
-      lista.push({ prof: p.prof, sx: p.sx, img: this.criatura(b.especie), w: 1.4, h: 1.4, ergue: pula, espelho: b.dir < 0, a: b.a });
+      const anda = b.estado !== "parado", pula = anda ? Math.abs(Math.sin(b.fase * 2)) * 0.12 : 0;
+      const quadro = anda ? Math.floor(b.fase * 4) % 2 : Math.floor(t * 0.9 + b.x * 0.37) % 2; // mexe mais devagar parado (respirando)
+      lista.push({ prof: p.prof, sx: p.sx, base: p.base, img: this.criatura(b.especie, quadro), w: 1.4, h: 1.4, ergue: pula, espelho: b.dir < 0, a: b.a, sombra: 0.5, sr: 0.5 });
     }
     const npcs = Object.entries(this.moradores.npcs).filter(([id]) => id !== this.moradores.visitante?.npc).map(([id, n]) => ({ id, ...n }));
     if (this.moradores.visitante) npcs.push(this.moradores.visitante);
     for (const n of npcs) {
       const p = projetar(n.x + 0.5, n.y + 0.5);
       if (!p) continue;
-      lista.push({ prof: p.prof, sx: p.sx, img: spriteMorador(n.visual, Math.sin(t * 1.7 + n.x) > 0.97), w: 14 / P, h: 20 / P, ergue: 0 });
+      lista.push({ prof: p.prof, sx: p.sx, base: p.base, img: spriteMorador(n.visual, Math.sin(t * 1.7 + n.x) > 0.97), w: 14 / P, h: 20 / P, ergue: 0, sombra: 0.4, sr: 0.32, detalhe: true });
       const marca = n.id && this.moradores.marca(n.id);
       const bl = marca && this.balao(marca);
-      if (bl) lista.push({ prof: p.prof - 0.01, sx: p.sx, img: bl.c, w: bl.w / P, h: bl.h / P, ergue: 20 / P + 0.12 + Math.sin(t * 3) * 0.04 });
+      if (bl) lista.push({ prof: p.prof - 0.01, sx: p.sx, base: p.base, img: bl.c, w: bl.w / P, h: bl.h / P, ergue: 20 / P + 0.12 + Math.sin(t * 3) * 0.04 });
     }
     this.poolI = {};
     this.vivos(lista, projetar, t);
+    lista.sort((a, b) => b.prof - a.prof);
+    // sombrinha no chão embaixo de quem anda (deixa o bicho "pisando" no chão, e não flutuando)
+    for (const s of lista) if (s.sombra && s.prof < 13) this.sombraBicho(s);
+    // o que é opaco vai do mais perto para o mais longe (o de trás nem chega a ser pintado: fica mais leve);
+    // o que fica meio transparente (colado no rosto, sumindo na neblina) vai depois, do mais longe para o mais perto
+    const desenhar = (s) => (s.arvore ? this.desenharArvore(s, noite, neb) : this.rasterizar(s, noite, neb));
+    const transp = (s) => s.prof < 1.7 || s.prof > NEBLINA0 + 3 || (s.a ?? 1) < 0.98;
+    for (let i = lista.length - 1; i >= 0; i--) if (!transp(lista[i])) desenhar(lista[i]);
+    for (const s of lista) if (transp(s)) desenhar(s);
+    this.g.putImageData(this.img, 0, 0);
+
+    // partículas do clima e raios (por cima, mas escondidas atrás do que estiver mais perto)
     this.atualizarParticulas(this.dtUltimo || 0.016, t);
+    const g = this.g;
+    const parts = [];
     for (const q of this.particulas) {
       const p = projetar(q.x, q.y);
-      if (!p || p.prof > 9) continue;
-      lista.push({ prof: p.prof, sx: p.sx, particula: q, w: q.tam, h: q.tam, ergue: q.z, luz: q.luz });
+      if (!p || p.prof > 9 || p.prof < 0.7) continue; // colado na câmera vira um quadrado enorme: não desenha
+      parts.push({ prof: p.prof, sx: p.sx, base: p.base, particula: q, w: q.tam, h: q.tam, ergue: q.z, luz: q.luz });
     }
-    this.vigiarRaios(projetar);
-    lista.sort((a, b) => b.prof - a.prof);
-    const g = this.g;
-    g.imageSmoothingEnabled = false;
-    for (const s of lista) {
-      const esc = F / s.prof, larg = s.w * esc, alt = s.h * esc;
-      const chao = hor + OLHO * esc - s.ergue * esc;
+    parts.sort((a, b) => b.prof - a.prof);
+    for (const s of parts) {
+      const esc = F / s.prof, lw = Math.min(Math.max(2, Math.round(W / 160)), Math.max(1, Math.round(s.w * esc))); // grão nunca maior que uns 3 px
+      const x = Math.round(s.sx - lw / 2), y = Math.round(hor + this.olho * esc - s.ergue * esc - lw);
+      if (x < 0 || y < 0 || x >= W || y >= H || zb[y * W + x] < s.prof) continue;
       let n = (s.prof - NEBLINA0) / (LONGE - NEBLINA0);
       n = n < 0 ? 0 : n > 1 ? 1 : n;
-      g.globalAlpha = (s.a ?? 1) * (1 - n * n);
-      if (g.globalAlpha <= 0.02) continue;
-      const x = Math.round(s.sx - larg / 2), y = Math.round(chao - alt), lw = Math.max(1, Math.round(larg)), lh = Math.max(1, Math.round(alt));
-      let img = s.img;
-      const escuro = s.luz ? 0 : noite * 0.6 * Math.min(1, 0.3 + s.prof / 4.5);
-      if (s.particula) { this.desenharParticula(g, s, x, y, lw, escuro); continue; }
-      if (s.espelho || n > 0.05 || escuro > 0.03) { // espelhado e/ou tingido pela neblina e pela noite, num canvas à parte
-        const r = (this.rasc ??= document.createElement("canvas"));
-        const w0 = Math.min(lw, W * 2), h0 = Math.min(lh, H * 2);
-        if (r.width < w0 || r.height < h0) { r.width = Math.max(r.width, w0); r.height = Math.max(r.height, h0); }
-        const q = r.getContext("2d");
-        q.clearRect(0, 0, w0, h0);
-        q.imageSmoothingEnabled = false;
-        q.save();
-        if (s.espelho) { q.translate(w0, 0); q.scale(-1, 1); }
-        q.drawImage(s.img, 0, 0, w0, h0);
-        q.restore();
-        if (escuro > 0.03) {
-          q.globalCompositeOperation = "source-atop";
-          q.fillStyle = `rgba(8,12,34,${escuro.toFixed(3)})`;
-          q.fillRect(0, 0, w0, h0);
-          q.globalCompositeOperation = "source-over";
-        }
-        if (n > 0.05) {
-          q.globalCompositeOperation = "source-atop";
-          q.fillStyle = `rgba(${neb[0] | 0},${neb[1] | 0},${neb[2] | 0},${(n * 0.85).toFixed(3)})`;
-          q.fillRect(0, 0, w0, h0);
-          q.globalCompositeOperation = "source-over";
-        }
-        g.drawImage(r, 0, 0, w0, h0, x, y, lw, lh);
-        continue;
-      }
-      g.drawImage(img, x, y, lw, lh);
+      g.globalAlpha = 1 - n * n;
+      this.desenharParticula(g, s, x, y, lw, s.luz ? 0 : noite * 0.6 * Math.min(1, 0.3 + s.prof / 4.5));
     }
     g.globalAlpha = 1;
+    this.vigiarRaios(projetar);
 
     // para a tela de verdade (2x), com o filtro de cor do lugar por cima
     const ctx = this.ctx;
@@ -476,10 +604,216 @@ export class PrimeiraPessoa {
     this.desenharMira(ctx);
     this.desenharPlaca(ctx);
     this.desenharMinimapa(ctx);
+    if (this.avisoZoom > performance.now()) { // quanto de zoom está agora
+      ctx.font = "bold 15px Courier New"; ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(20,18,28,.72)"; ctx.fillRect(420, 300, 120, 24);
+      ctx.fillStyle = "#ffe27a"; ctx.fillText(`Zoom ${this.zoom.toFixed(1)}x`, 480, 317);
+      ctx.textAlign = "left";
+    }
+  }
+
+  // ---------- Parte 7: desenho em pé pixel a pixel, respeitando o que está na frente ----------
+  // pixels (Uint32) de um desenho; os que mudam a cada quadro (bichos animados) são lidos de novo
+  texDe(img, dinamico, detalhe) {
+    this.cacheTex ??= new WeakMap(); this.cacheDet ??= new WeakMap();
+    const cache = detalhe ? this.cacheDet : this.cacheTex;
+    let tx = dinamico ? null : cache.get(img);
+    if (tx) return tx;
+    const g = img.getContext("2d", { willReadFrequently: true });
+    tx = { d: new Uint32Array(g.getImageData(0, 0, img.width, img.height).data.buffer), w: img.width, h: img.height };
+    if (detalhe) tx = this.detalhar(tx);
+    if (!dinamico) {
+      // em cada coluna do desenho, a primeira e a última linha com tinta (o resto é transparente e nem é olhado)
+      const { d, w, h } = tx, v0 = new Int16Array(w), v1 = new Int16Array(w);
+      for (let u = 0; u < w; u++) {
+        let a = h, b = -1;
+        for (let v = 0; v < h; v++) if ((d[v * w + u] >>> 24) >= 110) { if (v < a) a = v; b = v; }
+        v0[u] = a; v1[u] = b;
+      }
+      tx.v0 = v0; tx.v1 = v1;
+      cache.set(img, tx);
+    }
+    return tx;
+  }
+  // Parte 9: bichos, criaturas e moradores com mais detalhe. O desenho dobra de resolução e ganha volume:
+  // mais claro em cima, brilho na borda de cima/esquerda (onde bate o sol), sombra na borda de baixo/direita
+  // e um granulado fininho de pelo/pele. Continua sendo pixel art, só que mais "redondinho".
+  detalhar(src) {
+    const { d, w, h } = src, W2 = w * 2, H2 = h * 2, out = new Uint32Array(W2 * H2);
+    const vazio = (x, y) => x < 0 || y < 0 || x >= w || y >= h || (d[y * w + x] >>> 24) < 110;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const c = d[y * w + x];
+        if ((c >>> 24) < 110) continue;
+        const r0 = c & 255, g0 = (c >> 8) & 255, b0 = (c >> 16) & 255;
+        const contorno = r0 + g0 + b0 < 90; // o contorno escuro do desenho fica como está
+        const cima = vazio(x, y - 1), esq = vazio(x - 1, y), baixo = vazio(x, y + 1), dir = vazio(x + 1, y);
+        for (let sy = 0; sy < 2; sy++) {
+          for (let sx = 0; sx < 2; sx++) {
+            const X = x * 2 + sx, Y = y * 2 + sy;
+            let k = 1.1 - 0.22 * (Y / H2);
+            if (!contorno) {
+              if ((sy === 0 && cima) || (sx === 0 && esq)) k += 0.16;
+              if ((sy === 1 && baixo) || (sx === 1 && dir)) k -= 0.16;
+              k += (hash(X * 3 + 7, Y * 5 + 3) - 0.5) * 0.1;
+            } else k = 1;
+            const r = Math.min(255, r0 * k), g = Math.min(255, g0 * k), b = Math.min(255, b0 * k);
+            out[Y * W2 + X] = (255 << 24) | (b << 16) | (g << 8) | r;
+          }
+        }
+      }
+    }
+    return { d: out, w: W2, h: H2 };
+  }
+  rasterizar(s, noite, neb) {
+    const prof = s.prof, esc = F / prof, larg = s.w * esc, alt = s.h * esc;
+    if (larg < 0.5 || alt < 0.5) return;
+    const chao = this.hor + (this.olho - s.ergue - (s.base || 0)) * esc;
+    const x0 = s.sx - larg / 2, y0 = chao - alt;
+    const xa = Math.max(0, Math.round(x0)), xb = Math.min(W, Math.round(x0 + larg));
+    const ya = Math.max(0, Math.round(y0)), yb = Math.min(H, Math.round(chao));
+    if (xa >= xb || ya >= yb) return;
+    let n = (prof - NEBLINA0) / (LONGE - NEBLINA0);
+    n = n < 0 ? 0 : n > 1 ? 1 : n;
+    // colado no rosto fica meio transparente, para não tampar a tela inteira
+    const rosto = Math.min(1, Math.max(0.12, (prof - 0.45) / 1.1));
+    const alfa = (s.a ?? 1) * (1 - n * n) * rosto;
+    if (alfa <= 0.02) return;
+    const tex = this.texDe(s.img, s.dinamico, s.detalhe), d = tex.d, tw = tex.w, th = tex.h;
+    // noite (puxa para um azul escuro) e neblina, juntas numa conta só: cor * k + soma
+    const e = s.luz ? 0 : noite * 0.6 * Math.min(1, 0.3 + prof / 4.5), nf = n > 0.05 ? n * 0.85 : 0;
+    const k = (1 - e) * (1 - nf);
+    const sr = (8 * e) * (1 - nf) + neb[0] * nf, sg = (12 * e) * (1 - nf) + neb[1] * nf, sb = (34 * e) * (1 - nf) + neb[2] * nf;
+    const us = (this.colU && this.colU.length >= W) ? this.colU : (this.colU = new Int32Array(W));
+    for (let x = xa; x < xb; x++) {
+      let u = (((x + 0.5 - x0) / larg) * tw) | 0;
+      if (u >= tw) u = tw - 1;
+      us[x] = s.espelho ? tw - 1 - u : u;
+    }
+    const px = this.px32, zb = this.zb, cheio = alfa > 0.98, a1 = 1 - alfa;
+    for (let y = ya; y < yb; y++) {
+      let v = (((y + 0.5 - y0) / alt) * th) | 0;
+      if (v >= th) v = th - 1;
+      const lin = v * tw;
+      for (let x = xa, o = y * W + xa; x < xb; x++, o++) {
+        if (zb[o] <= prof) continue;
+        const c = d[lin + us[x]];
+        if ((c >>> 24) < 110) continue;
+        let r = (c & 255) * k + sr, g = ((c >> 8) & 255) * k + sg, b = ((c >> 16) & 255) * k + sb;
+        if (cheio) zb[o] = prof;
+        else { const f = px[o]; r = r * alfa + (f & 255) * a1; g = g * alfa + ((f >> 8) & 255) * a1; b = b * alfa + ((f >> 16) & 255) * a1; }
+        px[o] = (255 << 24) | (b << 16) | (g << 8) | r;
+      }
+    }
+  }
+  // ---------- Parte 8: árvores de verdade ----------
+  // A árvore é feita de lâminas verticais que se cruzam no tronco (3 de perto, 2 de longe), cada uma
+  // com o desenho da árvore. Elas ficam paradas no mundo: andando em volta, você vê a árvore de outro
+  // ângulo, em vez de ela girar junto com você.
+  desenharArvore(s, noite, neb) {
+    // de longe, uma lâmina virada para o jogador já basta (ninguém nota o giro lá longe, e fica bem mais leve)
+    if (s.prof > 8) return this.rasterizar({ ...s, sx: this.projetarX(s.wx, s.wy, s.prof) }, noite, neb);
+    const n = s.prof < 6 && !s.mata ? 3 : 2, meia = s.w / 2; // na mata fechada, 2 lâminas bastam (tem árvore demais)
+    for (let i = 0; i < n; i++) {
+      const a = s.giro + (i * Math.PI) / n, cx = Math.cos(a) * meia, cy = Math.sin(a) * meia;
+      this.lamina(s.img, s.wx - cx, s.wy - cy, s.wx + cx, s.wy + cy, s.ergue + (s.base || 0), s.ergue + (s.base || 0) + s.h, noite, neb, i % 2 === 1, a);
+    }
+  }
+  projetarX(wx, wy, prof) {
+    const dx = Math.cos(this.ang), dy = Math.sin(this.ang), plx = -dy * this.plano, ply = dx * this.plano;
+    const inv = 1 / (plx * dy - dx * ply);
+    return (W / 2) * (1 + (inv * (dy * (wx - this.x) - dx * (wy - this.y))) / prof);
+  }
+  // desenha uma lâmina vertical do ponto A ao ponto B do chão (z0 embaixo, z1 em cima), com perspectiva certa
+  lamina(img, ax, ay, bx, by, z0, z1, noite, neb, espelho, ang) {
+    const dx = Math.cos(this.ang), dy = Math.sin(this.ang), plx = -dy * this.plano, ply = dx * this.plano;
+    const inv = 1 / (plx * dy - dx * ply);
+    const prof = (x, y) => inv * (-ply * (x - this.x) + plx * (y - this.y));
+    let pA = prof(ax, ay), pB = prof(bx, by), uA = 0, uB = 1;
+    const PERTO = 0.2;
+    if (pA < PERTO && pB < PERTO) return;
+    if (pA < PERTO || pB < PERTO) { // corta o pedaço que fica atrás do Yanjiro
+      const f = (PERTO - pA) / (pB - pA);
+      const cx = ax + (bx - ax) * f, cy = ay + (by - ay) * f;
+      if (pA < PERTO) { ax = cx; ay = cy; uA = f; pA = PERTO; } else { bx = cx; by = cy; uB = f; pB = PERTO; }
+    }
+    const tela = (x, y, p) => (W / 2) * (1 + (inv * (dy * (x - this.x) - dx * (y - this.y))) / p);
+    let sA = tela(ax, ay, pA), sB = tela(bx, by, pB);
+    if (sA > sB) { [sA, sB] = [sB, sA]; [pA, pB] = [pB, pA]; [uA, uB] = [uB, uA]; }
+    const xa = Math.max(0, Math.round(sA)), xb = Math.min(W, Math.round(sB));
+    if (xa >= xb) return;
+    const tex = this.texDe(img, false), d = tex.d, tw = tex.w, th = tex.h;
+    const px = this.px32, zb = this.zb, hor = this.hor, larg = sB - sA;
+    const iA = 1 / pA, iB = 1 / pB;
+    // luz: a lâmina virada para o sol (noroeste) fica um pouco mais clara
+    const luzL = 0.9 + 0.12 * Math.abs(Math.cos(ang - 2.4));
+    for (let x = xa; x < xb; x++) {
+      const t = (x + 0.5 - sA) / larg, iz = iA + (iB - iA) * t, p = 1 / iz;
+      const uF = ((uA * iA + (uB * iB - uA * iA) * t) / iz) * tw;
+      let u = uF | 0;
+      if (u >= tw) u = tw - 1; else if (u < 0) u = 0;
+      if (espelho) u = tw - 1 - u;
+      const esc = F * iz, yTopo = hor + (this.olho - z1) * esc, yPe = hor + (this.olho - z0) * esc, alt = yPe - yTopo;
+      // Parte 15: de perto cada pixel do desenho vira um quadradão; então ele ganha textura por dentro
+      // (agulhas/folhinhas e casca: pedacinhos 4x4 mais claros e mais escuros)
+      const det = alt / th > 3 ? Math.min(1, (alt / th - 3) / 3) : 0, uQ = (uF * 4) | 0;
+      if (tex.v1[u] < 0) continue; // coluna vazia
+      const ya = Math.max(0, Math.round(yTopo + (tex.v0[u] * alt) / th)), yb = Math.min(H, Math.round(yTopo + ((tex.v1[u] + 1) * alt) / th));
+      if (ya >= yb) continue;
+      let n = (p - NEBLINA0) / (LONGE - NEBLINA0);
+      n = n < 0 ? 0 : n > 1 ? 1 : n;
+      const alfa = (1 - n * n) * Math.min(1, Math.max(0.12, (p - 0.45) / 1.1)); // colado no rosto fica meio transparente
+      if (alfa <= 0.02) continue;
+      const e = noite * 0.6 * Math.min(1, 0.3 + p / 4.5), nf = n > 0.05 ? n * 0.85 : 0;
+      const k = (1 - e) * (1 - nf) * luzL;
+      const sr = 8 * e * (1 - nf) + neb[0] * nf, sg = 12 * e * (1 - nf) + neb[1] * nf, sb = 34 * e * (1 - nf) + neb[2] * nf;
+      const cheio = alfa > 0.98, a1 = 1 - alfa;
+      const dv = th / alt;
+      let vf = (ya + 0.5 - yTopo) * dv;
+      for (let y = ya, o = ya * W + x; y < yb; y++, o += W, vf += dv) {
+        if (zb[o] <= p) continue;
+        let v = vf | 0;
+        if (v >= th) v = th - 1;
+        const c = d[v * tw + u];
+        if ((c >>> 24) < 110) continue;
+        let kk = k;
+        if (det) {
+          const vQ = (vf * 4) | 0, hq = (Math.imul(uQ, 73856093) ^ Math.imul(vQ + (uQ & 1) * 2, 19349663)) >>> 0;
+          kk *= 1 + det * (((hq & 255) / 255) * 0.34 - 0.17 - ((vQ & 3) === 3 ? 0.08 : 0));
+        }
+        let r = (c & 255) * kk + sr, g = ((c >> 8) & 255) * kk + sg, b = ((c >> 16) & 255) * kk + sb;
+        if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
+        if (cheio) zb[o] = p;
+        else { const f = px[o]; r = r * alfa + (f & 255) * a1; g = g * alfa + ((f >> 8) & 255) * a1; b = b * alfa + ((f >> 16) & 255) * a1; }
+        px[o] = (255 << 24) | (b << 16) | (g << 8) | r;
+      }
+    }
+  }
+
+  // elipse escura no chão embaixo do bicho (some se ele estiver voando alto)
+  sombraBicho(s) {
+    const esc = F / s.prof, voo = Math.max(0, s.ergue);
+    const forca = s.sombra * (1 - Math.min(1, voo / 2.5)) * (s.a ?? 1);
+    if (forca < 0.03) return;
+    const rx = (s.sr ?? s.w * 0.36) * esc, ry = Math.max(0.8, rx * Math.min(0.5, this.olho / s.prof));
+    const cx = s.sx, cy = this.hor + (this.olho - (s.base || 0)) * esc;
+    const px = this.px32, zb = this.zb;
+    for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(H - 1, Math.ceil(cy + ry)); y++) {
+      const fy = (y + 0.5 - cy) / ry;
+      if (fy * fy >= 1) continue;
+      const meia = rx * Math.sqrt(1 - fy * fy);
+      for (let x = Math.max(0, Math.floor(cx - meia)), o = y * W + x; x <= Math.min(W - 1, Math.ceil(cx + meia)); x++, o++) {
+        if (zb[o] < s.prof - 0.6) continue; // tem algo na frente
+        const fx = (x + 0.5 - cx) / rx, q = 1 - (fx * fx + fy * fy);
+        if (q <= 0) continue;
+        const k = 1 - forca * Math.min(1, q * 2.5), c = px[o];
+        px[o] = (255 << 24) | ((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k);
+      }
+    }
   }
 
   // ---------- Parte 2: céu (serras ao longe, nuvens, sol, lua e estrelas) ----------
-  angColuna(x) { return this.ang + Math.atan(((2 * x) / W - 1) * PLANO); }
+  angColuna(x) { return this.ang + Math.atan(((2 * x) / W - 1) * this.plano); }
   noCeu(az, elev, hor) { // posição na tela de um ponto do céu (az: 0 = leste, PI/2 = sul; elev em radianos)
     let d = (((az - this.ang) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
     if (Math.abs(d) > 1.2) return null;
@@ -538,14 +872,67 @@ export class PrimeiraPessoa {
       const w = Math.round(img.width * esc), h = Math.round(img.height * esc * 0.8);
       this.pintarMolde(g, img, q.x - w / 2, q.y - h, w, h, corNuvem, 0.85 - noite * 0.3);
     }
-    // serras ao longe (duas camadas, da cor da neblina)
-    for (const [cam, k, alt] of [[0, 0.88, 14], [1, 0.8, 8]]) {
-      const cor = horiz.map((c) => c * k);
-      g.fillStyle = `rgb(${cor[0] | 0},${cor[1] | 0},${cor[2] | 0})`;
-      for (let x = 0; x < W; x += 2) {
-        const az = this.angColuna(x);
-        const hh = alt * (0.45 + 0.3 * Math.sin(az * 3 + cam * 2) + 0.18 * Math.sin(az * 7.3 + cam) + 0.07 * Math.sin(az * 17 + cam * 5));
-        if (hh > 0.5) g.fillRect(x, Math.round(hor - hh), 2, Math.ceil(hh) + 1);
+  }
+  // Parte 6: o que fica além da neblina (montanhas, florestas, castelo, cachoeiras...) é tirado do PRÓPRIO mapa.
+  // Antes eram serras pintadas no céu, que nunca chegavam mais perto e pareciam seguir o jogador.
+  // Agora cada coluna da tela procura no mapa o que está naquela direção: andando, as montanhas crescem
+  // e mudam de lugar na tela, como deve ser.
+  // altura de cada tile vista de longe (0 = chão), calculada uma vez para o mapa todo
+  alturasLonge() {
+    if (this.altLonge) return this.altLonge;
+    const mm = this.mapa.m, L = mm.largura, A = mm.altura, a = new Float32Array(L * A);
+    for (let y = 0; y < A; y++) {
+      for (let x = 0; x < L; x++) {
+        const ch = mm.linhas[y][x], s = SIL_ALT[ch];
+        if (ch === "^") a[y * L + x] = this.relevo.picoTile[y * L + x] * 0.9; // a mesma altura do relevo de perto
+        else if (s) a[y * L + x] = s * (0.75 + 0.5 * hash(x, y)); // cada tile com uma altura (copa, castelo...)
+      }
+    }
+    return (this.altLonge = a);
+  }
+  // altura num ponto qualquer: mistura os 4 tiles em volta, então o contorno vira encosta e pico (e não bloco)
+  alturaEm(px, py) {
+    const mm = this.mapa.m, L = mm.largura, A = mm.altura, a = this.alturasLonge();
+    const u = px - 0.5, v = py - 0.5, x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0;
+    const at = (x, y) => (x < 0 || y < 0 || x >= L || y >= A ? 0 : a[y * L + x]);
+    const h = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+    return h > 0.05 ? h * (0.92 + 0.16 * hash(Math.floor(px * 3), Math.floor(py * 3))) : 0; // um pouco de rugosidade
+  }
+  desenharLonge(hor, horiz, topoRel) {
+    const m = this.mapa, noite = this.luz.noite, px = this.px32, zb = this.zb;
+    const comeco = LONGE - 2.5;
+    for (let x = 0; x < W; x += 2) {
+      const ac = this.angColuna(x + 1), rx = Math.cos(ac), ry = Math.sin(ac), cosd = Math.cos(ac - this.ang);
+      // começa no chão, onde a neblina fecha (ou em cima do relevo de perto, se ele já tampou mais)
+      let topo = Math.min(hor + (this.olho * F) / (comeco * cosd), topoRel[x], x + 1 < W ? topoRel[x + 1] : H);
+      let d = comeco;
+      while (d < LONGE_SIL && topo > 0) {
+        const dd = d, wx = this.x + rx * d, wy = this.y + ry * d;
+        d += d < 30 ? 0.3 : d < 55 ? 0.6 : 1.1;
+        const altura = this.alturaEm(wx, wy);
+        if (!altura) continue;
+        const prof = dd * cosd, esc = F / prof;
+        const y0 = Math.max(0, Math.round(hor + (this.olho - altura) * esc));
+        if (y0 >= topo) continue; // escondido atrás do que está mais perto
+        const tx = Math.floor(wx), ty = Math.floor(wy);
+        let ch = m.tile(tx, ty);
+        if (!SIL_ALT[ch]) ch = m.tile(Math.round(wx), Math.round(wy)); // na encosta, pega a cor do vizinho
+        // cor do tile, com grão preso ao tile, sumindo na neblina conforme se afasta
+        let f = (dd - comeco) / (LONGE_SIL - comeco);
+        f = 0.5 + 0.42 * (f < 0 ? 0 : f > 1 ? 1 : f * (2 - f));
+        const base = COR_N[ch] || horiz, escuro = 1 - noite * 0.5;
+        const v = (0.8 + 0.2 * hash(tx * 7, ty * 3)) * (0.82 + 0.06 * altura); // o alto pega mais luz
+        const cor = (i, l) => Math.min(255, (base[i] * v * l * escuro) * (1 - f) + horiz[i] * f) | 0;
+        const c1 = pack(cor(0, 1), cor(1, 1), cor(2, 1)), c2 = pack(cor(0, 1.3), cor(1, 1.3), cor(2, 1.3)); // fiozinho de luz no contorno
+        const fim = Math.min(H, Math.ceil(topo));
+        for (let y = y0; y < fim; y++) {
+          for (let k = 0; k < 2 && x + k < W; k++) {
+            const o = y * W + x + k;
+            if (zb[o] <= prof) continue;
+            px[o] = y === y0 ? c2 : c1; zb[o] = prof;
+          }
+        }
+        topo = y0;
       }
     }
   }
@@ -668,7 +1055,7 @@ export class PrimeiraPessoa {
       if (!this.raiosVistos.has(r)) { this.raiosVistos.add(r); this.clarao = 1; r.fp = Array.from({ length: 10 }, () => Math.random() - 0.5); }
       const p = projetar(r.alvo.x / P, (r.alvo.y + 20) / P);
       if (!p) continue;
-      const esc = F / p.prof, chao = H / 2 + OLHO * esc, topo = -10;
+      const esc = F / p.prof, chao = this.hor + this.olho * esc, topo = -10;
       g.strokeStyle = `rgba(235,245,255,${(1 - r.t / 0.45).toFixed(2)})`;
       g.lineWidth = Math.max(1, esc * 0.04);
       g.beginPath(); g.moveTo(p.sx + r.fp[0] * 60, topo);
@@ -687,7 +1074,7 @@ export class PrimeiraPessoa {
     const chave = cw * 1000 + ch, pool = (this.pool ??= {}), i = (this.poolI[chave] = (this.poolI[chave] || 0) + 1) - 1;
     const lista = (pool[chave] ??= []);
     let c = lista[i];
-    if (!c) { c = document.createElement("canvas"); c.width = cw; c.height = ch; lista.push(c); }
+    if (!c) { c = document.createElement("canvas"); c.width = cw; c.height = ch; c.getContext("2d", { willReadFrequently: true }); lista.push(c); }
     const g = c.getContext("2d");
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, cw, ch);
@@ -706,11 +1093,41 @@ export class PrimeiraPessoa {
       const p = projetar(wx, wy);
       return p && p.prof < max && p.sx > -W * 0.5 && p.sx < W * 1.5 ? p : null;
     };
-    const por = (p, c, pe, ergue = 0) => lista.push({ prof: p.prof, sx: p.sx, img: c, w: c.width / P, h: c.height / P, ergue: ergue - pe / P });
+    const por = (p, c, pe, ergue = 0, sombra = 0) => lista.push({ prof: p.prof, sx: p.sx, base: p.base, img: c, w: c.width / P, h: c.height / P, ergue: ergue - pe / P, dinamico: true, sombra: sombra ? 0.42 : 0, sr: sombra, detalhe: true });
     // bichos do campo, da floresta, do deserto... (as criaturas selvagens já têm o desenho grande)
+    // Parte 12: animais redesenhados em 3D (cubinhos), virados para onde estão indo, com as pernas mexendo
+    const vv = this.vv, b3 = amb.b3d;
+    const em3d = (m, wx, wy, z, giro, sombra = 0, prof = null) => {
+      const p = projetar(wx, wy);
+      if (!p || p.prof > 16 || p.sx < -W * 0.5 || p.sx > W * 1.5) return true; // fora da vista: nada a fazer
+      if (sombra && z < 1.2) this.sombraBicho({ prof: p.prof, sx: p.sx, sombra: 0.45, sr: sombra, ergue: z, base: p.base, a: 1 });
+      this.vox.desenhar(vv, m, wx, wy, p.base + z, giro);
+      return true;
+    };
+    const voo = (tipo, b) => b3.voo(tipo, [0, 1, 2, 1][Math.floor(b.fase * (tipo === "abutre" ? 3 : 10)) % 4]);
     for (const b of amb.bichos) {
       if (b.tipo.selvagem) continue;
       if (b.tipo.pula && b.estado !== "pulando") continue; // peixe só aparece saltando
+      if (b.a > 0.3) {
+        if (b.tipo.pula) { // peixe saltando
+          const m = b3.modelo("peixe");
+          if (m && em3d(m, b.x / P, b.y / P, Math.sin(b.p * Math.PI) * 0.9 - 0.08, b.dir > 0 ? 0 : Math.PI)) continue;
+        } else if (b.tipo.voa === "bando" || b.tipo.voa === "circula" || b.tipo.voa === "morcego") {
+          const tipo = b.tipo.voa === "circula" ? "abutre" : b.tipo.voa === "morcego" ? "morcego" : "bando", m = voo(tipo, b);
+          const { x, y } = amb.posVoo(b), z = tipo === "abutre" ? 3.2 : tipo === "morcego" ? 1.3 + Math.sin(b.fase * 2) * 0.3 : 1.6 + (b.alt || 0) / P;
+          if (m && em3d(m, x / P, y / P, z, amb.giro3d(b, x, y))) continue;
+        } else if (!b.tipo.voa && TEM_3D.has(b.nome)) {
+          const pose = amb.pose3d(b), m = b3.modelo(b.nome, pose, b.cor || 0);
+          if (m) {
+            let z = 0;
+            if (b.tipo.anda === "salta" && pose[0] === "a") z = Math.max(0, Math.sin(b.fase * 9)) * 0.18; // o coelho pulando
+            if (b.tipo.agua) z = -0.05 + Math.sin(b.fase * 2.2) * 0.01;                                   // o pato boiando
+            if (b.estado === "saindo" || b.estado === "entrando") z = -(b.estado === "saindo" ? b.timer / 1.2 : 1 - b.timer / 0.6) * 0.22; // grazius na toca
+            em3d(m, b.x / P, b.y / P, z, amb.giro3d(b), b.tipo.agua ? 0 : Math.max(0.12, m.raio * 0.55));
+            continue;
+          }
+        }
+      }
       if (b.tipo.voa) {
         const { x, y } = amb.posVoo(b), alt = Math.max(b.alt || 0, 10);
         const p = perto(x / P, y / P, 16);
@@ -722,7 +1139,7 @@ export class PrimeiraPessoa {
       const p = perto(b.x / P, b.y / P);
       if (!p) continue;
       const c = this.vivo(56, 56, b.x, b.y, 6, () => (b.tipo.pula ? amb.desenharVoador(b) : amb.desenharBicho(b, t)));
-      por(p, c, 6);
+      por(p, c, 6, 0, b.tipo.pula ? 0 : 0.28);
     }
     // esquilos nas pedras, cobras, pica-paus nos ninhos e esquilos espiando das tocas
     const e = m.especiais;
@@ -732,30 +1149,66 @@ export class PrimeiraPessoa {
           if (!ativo(q.st)) continue;
           const p = perto(q.x / P, q.ty + 0.62, 12);
           if (!p) continue;
+          // o esquilo fica em cima da pedra (que agora é relevo de verdade, com a altura dela)
+          const naPedra = lista2 === e.pedrasEsquilo ? this.relevo.picoTile[q.ty * this.relevo.L + Math.floor(q.x / P)] * 0.96 : null;
+          // Parte 12: esquilo, cobra e pica-pau redesenhados (a toca continua mostrando só a cabecinha)
+          const nome = lista2 === e.pedrasEsquilo ? "esquilo" : lista2 === e.pedrasCobra ? "cobra" : lista2 === e.ninhos ? "picapau" : null;
+          const m = nome && b3.modelo(nome, "p");
+          if (m) {
+            const dir = nome === "cobra" ? (q.x < q.pedraX ? Math.PI : 0) : nome === "picapau" ? Math.PI : (q.st.dir > 0 ? 0 : Math.PI);
+            const z = naPedra ?? (nome === "picapau" ? ((q.ty + 1) * P - q.y + 5) / P : 0);
+            const wx = nome === "picapau" ? (q.x + 3) / P : q.x / P;
+            if (!(nome === "cobra" && q.st.a < 0.4)) em3d(m, wx, q.ty + 0.62, z, dir);
+            continue;
+          }
           const c = this.vivo(40, 40, q.x, q.y, 4, () => amb.desenharFixos(q.ty, t));
-          por(p, c, 4, ((q.ty + 1) * P - q.y) / P);
+          por(p, c, 4, naPedra ?? ((q.ty + 1) * P - q.y) / P);
         }
       }
     }
     // seres: golens, raposas e lobos espirituais, demônios, fantasmas, serpente... e os chefes
     const sob = amb.sob;
     if (sob) {
+      const s3 = sob.s3d;
       for (const s of sob.seres) {
         const p = perto(s.x / P, s.y / P);
         if (!p) continue;
-        por(p, this.vivo(96, 80, s.x, s.y, 8, () => sob.desenharSer(s, t)), 8);
+        // Parte 13: golens, raposas, lobos e demônios redesenhados; a serpente feita de gomos
+        if (s.a > 0.3 && s.nome === "serpente" && s.corpo) {
+          const cab = s3.cabecaSerpente();
+          if (cab) {
+            for (let i = s.corpo.length - 1; i >= 1; i--) {
+              const q = s.corpo[i], g = s3.gomo(Math.min(3, Math.floor(i / 7)) * 2 + (i % 3 === 0 ? 1 : 0));
+              if (g) em3d(g, q.x / P, q.y / P, 0.16 - Math.min(3, Math.floor(i / 7)) * 0.03 + Math.max(0, Math.sin(t * 4 - i * 0.5)) * 0.08, 0);
+            }
+            em3d(cab, s.x / P, s.y / P, 0.24 + Math.sin(t * 3) * 0.03, s.ang ?? 0, 0.3);
+            continue;
+          }
+        } else if (s.a > 0.3 && s.nome === "fantasma") { // Parte 15: fantasma em 3D, flutuando
+          const m = s.esp && s3.fantasma(s.esp, () => spriteCriatura(s.esp, this.criaturas[s.esp], 48, 0));
+          if (m) { em3d(m, s.x / P, s.y / P, 0.25 + Math.sin(s.fase * 2) * 0.08, amb.giro3d(s), 0.35); continue; }
+        } else if (s.a > 0.3) {
+          const m = s3.modelo(s.nome, sob.pose3d(s));
+          if (m) { em3d(m, s.x / P, s.y / P, 0, amb.giro3d(s), Math.max(0.2, m.raio * 0.45)); continue; }
+        }
+        por(p, this.vivo(96, 80, s.x, s.y, 8, () => sob.desenharSer(s, t)), 8, 0, 0.5);
       }
       for (const ch of sob.chefes) {
         const p = perto(ch.x / P, ch.ty + 0.6, 16);
         if (!p) continue;
+        const m = s3.modelo(ch.tipo, "p");
+        if (m) { em3d(m, ch.x / P, ch.ty + 0.6, ch.varanda ? ((ch.ty + 1) * P - ch.y) / P : 0, Math.PI / 2, ch.varanda ? 0 : 0.6); continue; }
         const c = this.vivo(128, 128, ch.x, ch.y, 8, () => sob.desenharDemonio(sob.spr.demonios[ch.tipo], ch.x, ch.y, 1, ch.fase, false, false));
-        por(p, c, 8, ch.varanda ? ((ch.ty + 1) * P - ch.y) / P : 0);
+        por(p, c, 8, ch.varanda ? ((ch.ty + 1) * P - ch.y) / P : 0, ch.varanda ? 0 : 0.8);
       }
       for (const d of sob.dragoes) {
         const p = perto(d.x / P, d.y / P, 18);
         if (!p) continue;
+        const m = sob.d3d.modelo(d.nivel, sob.quadroDragao(d));
+        if (m) { em3d(m, d.x / P, d.y / P, Math.max(2.2, d.alt / P), d.dir > 0 ? 0 : Math.PI); continue; }
+        if (!sob.spr.dragoes[d.nivel]) continue;
         const c = this.vivo(112, 96, d.x, d.y - d.alt, 48, () => sob.desenharDragao(d));
-        por(p, c, 48, Math.max(1.5, d.alt / P));
+        por(p, c, 48, Math.max(1.5, d.alt / P), 1.2);
       }
       for (const b of sob.saltadores) { // criaturas pulando no lago grande
         if (b.estado === "fundo") continue;
@@ -766,21 +1219,40 @@ export class PrimeiraPessoa {
       for (const b of sob.aves) { // papagaios da selva
         const p = perto(b.x / P, b.y / P, 16);
         if (!p) continue;
+        const m = s3.papagaio(b.cor, [0, 1, 2, 1][Math.floor(b.fase * 10) % 4]);
+        if (m) { em3d(m, b.x / P, b.y / P, 1.8 + b.alt / P * 0.6, Math.atan2(b.vy || 0, b.vx || b.dir)); continue; }
         por(p, this.vivo(24, 24, b.x, b.y - b.alt, 12, () => sob.desenharAve(b)), 12, b.alt / P);
       }
     }
-    // fósseis gigantes saindo da areia (com a bandeira, se já foram marcados)
-    const mo = this.moradores;
-    mo.fosseis.forEach((f, i) => {
-      const cx = f.x * P + 8, cy = f.y * P + 10;
-      const p = perto(cx / P, cy / P, 16);
-      if (!p) return;
-      const c = this.vivo(96, 64, cx, cy + 7, 2, () => {
-        mo.osso(f.tipo, cx, cy, f.enterrado);
-        if (mo.marcado(i)) mo.bandeira(cx + 18, cy - 4, t);
-      });
-      por(p, c, 2);
+  }
+
+  // ---------- Parte 10: miniaturas em voxel ----------
+  desenharVoxels(v, t) {
+    const vox = this.vox, m = this.mapa, dx = Math.cos(this.ang), dy = Math.sin(this.ang);
+    const frente = (wx, wy, r) => (wx - this.x) * dx + (wy - this.y) * dy > -r;
+    // fósseis gigantes (os enterrados mostram só a parte de cima, saindo do montinho de areia)
+    this.moradores.fosseis.forEach((f, i) => {
+      const wx = f.x + 0.5, wy = f.y + 0.625;
+      if (Math.hypot(wx - this.x, wy - this.y) > LONGE + 2 || !frente(wx, wy, 2.5)) return;
+      const giro = (hash(f.x, f.y) - 0.5) * 0.7;
+      const base = this.relevo.chao(wx, wy);
+      vox.desenhar(v, vox.monte(f.enterrado), wx, wy, base, giro);
+      const mod = vox.fossil(f.tipo);
+      if (mod) vox.desenhar(v, mod, wx, wy, base + (f.enterrado ? -mod.zMax * (f.tipo === "presa" ? 0.3 : f.tipo === "cranio" ? 0.28 : 0.42) : 0), giro, f.enterrado ? base + 0.03 : -1);
+      if (this.moradores.marcado(i)) vox.desenhar(v, vox.bandeira(t), wx + 1.125, wy - 0.25, this.relevo.chao(wx + 1.125, wy - 0.25));
     });
+    // plantinhas: só perto (são pequenas; de longe nem dá para ver)
+    const R = 10, cx = Math.floor(this.x), cy = Math.floor(this.y);
+    for (let ty = cy - R; ty <= cy + R; ty++) {
+      for (let tx = cx - R; tx <= cx + R; tx++) {
+        if (!frente(tx + 0.5, ty + 0.5, 0.8)) continue;
+        const d = Math.hypot(tx + 0.5 - this.x, ty + 0.5 - this.y);
+        if (d > R) continue;
+        for (const e of vox.doTile(tx, ty)) vox.desenhar(v, e.m, e.wx, e.wy, (e.base ??= this.relevo.chao(e.wx, e.wy)), e.giro);
+        if (d < 7) { const tf = vox.tufos(tx, ty); if (tf) for (const e of tf) vox.desenhar(v, e.m, e.wx, e.wy, 0, e.giro); } // Parte 11: grama de pé
+      }
+    }
+    void m;
   }
 
   // placa por perto: mostra para onde vai cada caminho (como na visão de cima)

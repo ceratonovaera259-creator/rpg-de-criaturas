@@ -7,6 +7,7 @@
 
 import { spriteCriatura } from "./sprites.js";
 import { Sobrenatural, NEVOAS } from "./sobrenatural.js";
+import { Bichos3D, TEM_3D } from "./bichos3d.js";
 
 // ---------- Utilidades ----------
 const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
@@ -459,6 +460,7 @@ export class Ambiente {
     this.sprCriaturas = new Map();
     this.relogioSelvagens = 0;
     this.spr = criarSprites();
+    this.b3d = new Bichos3D(); // Parte 12: os animais redesenhados (montados aos poucos)
     this.bichos = [];
     this.particulas = [];
     this.pesos = Object.fromEntries(AMBIENTES.map((a) => [a, a === "campo" ? 1 : 0]));
@@ -1485,6 +1487,8 @@ export class Ambiente {
       this.blit(spr[lado], b.x - spr.w / 2, b.y - spr.h + dy, spr.w, spr.h);
       return;
     }
+    const novo = this.spr3d(b.nome, this.pose3d(b), b.cor || 0);
+    if (novo && tipo.agua) spr = novo;
     if (tipo.agua) { // pato: balança na água e deixa um rastro
       dy = Math.round(Math.sin(b.fase * 2.2));
       ctx.fillStyle = "rgba(214,236,255,.55)";
@@ -1499,11 +1503,12 @@ export class Ambiente {
     }
     const movendo = b.estado === "andando" || b.estado === "fugindo";
     if (tipo.anda === "salta" && movendo) dy = -Math.max(0, Math.sin(b.fase * 9)) * 4;
-    if (tipo.anda === "corre" && movendo) dy = -(Math.floor(b.fase * 14) % 2);
+    if (tipo.anda === "corre" && movendo && !novo) dy = -(Math.floor(b.fase * 14) % 2);
     if (tipo.anda === "ginga") dx = movendo ? (Math.floor(b.fase * 4) % 2 ? 1 : -1) : 0;
     if (b.nome === "lagarto" && movendo && Math.floor(b.fase * 12) % 2) spr = this.spr.lagarto2;
+    if (novo) spr = novo; // Parte 12: o animal redesenhado (a pose já mexe as pernas)
     if (b.nome === "grazius") {
-      spr = this.spr.grazius[b.cor][movendo && Math.floor(b.fase * 10) % 2 ? 1 : 0];
+      if (!novo) spr = this.spr.grazius[b.cor][movendo && Math.floor(b.fase * 10) % 2 ? 1 : 0];
       if (b.estado === "saindo" || b.estado === "entrando") { // metade do corpo ainda dentro do buraco
         const p = b.estado === "saindo" ? 1 - b.timer / 1.2 : b.timer / 0.6;
         const vis = Math.max(1, Math.round(spr.h * p));
@@ -1511,13 +1516,13 @@ export class Ambiente {
         return;
       }
     }
-    if (tipo.anda === "trota" && movendo) dy = -(Math.floor(b.fase * 8) % 2);
+    if (tipo.anda === "trota" && movendo && !novo) dy = -(Math.floor(b.fase * 8) % 2);
     if (tipo.anda === "pula" && movendo) dy = -Math.round(Math.max(0, Math.sin(b.fase * 12)) * 2);
-    if (b.estado === "bebendo") {
+    if (b.estado === "bebendo" && !novo) {
       if (this.spr[b.nome + "Bebe"]) spr = this.spr[b.nome + "Bebe"];
       else dy = Math.floor(b.fase * 2) % 2; // abaixa a cabeça
     }
-    if (b.estado === "descansando") { // deitado na sombra: só a parte de cima aparece acima do mato
+    if (b.estado === "descansando" && !novo) { // deitado na sombra: só a parte de cima aparece acima do mato
       const corte = Math.min(4, Math.floor(spr.h / 3));
       this.blitParcial(spr[b.dir > 0 ? "d" : "e"], b.x - spr.w / 2, b.y - spr.h + corte, spr.w, spr.h - corte);
       return;
@@ -1525,6 +1530,32 @@ export class Ambiente {
     this.sombraChao(b.x, b.y, Math.ceil(spr.w * 0.35));
     const lado = b.dir > 0 ? "d" : "e";
     this.blit(spr[lado], b.x - spr.w / 2 + dx, b.y - spr.h + dy, spr.w, spr.h);
+  }
+
+  // ---------- Parte 12: animais redesenhados ----------
+  // qual pose do modelo novo mostrar agora: p (parado), a0..a3 (andando), b (bebendo), d (deitado)
+  pose3d(b) {
+    if (b.estado === "bebendo") return "b";
+    if (b.estado === "descansando") return "d";
+    const mov = b.estado === "andando" || b.estado === "fugindo";
+    if (!mov) return "p";
+    const anda = b.tipo.anda;
+    const f = anda === "salta" ? ((b.fase * 9) / (Math.PI * 2)) % 1 : (b.fase * ({ trota: 1.6, corre: 3, pula: 2, ginga: 1.2 }[anda] || 2)) % 1;
+    return "a" + (Math.floor(f * 4) % 4);
+  }
+  // o desenho novo (ou null, enquanto não está pronto: aí fica o antigo)
+  spr3d(nome, pose = "p", v = 0) {
+    if (!TEM_3D.has(nome)) return null;
+    return this.b3d.topo(nome, pose, v, nome === "grazius" ? this.spr.grazius[v]?.[0] : this.spr[nome]);
+  }
+  // para onde o bicho está virado (radianos; 0 = leste), para a primeira pessoa
+  giro3d(b, x = b.x, y = b.y) {
+    const anda = b.estado === "andando" || b.estado === "fugindo";
+    if (anda && b.ax != null && Math.abs(b.ax - b.x) + Math.abs(b.ay - b.y) > 1) b.giro = Math.atan2(b.ay - b.y, b.ax - b.x);
+    else if (!anda && b.ultX != null && Math.hypot(x - b.ultX, y - b.ultY) > 0.05) b.giro = Math.atan2(y - b.ultY, x - b.ultX); // voando: pra onde se mexeu
+    b.ultX = x; b.ultY = y;
+    if (b.giro == null) b.giro = b.dir > 0 ? 0 : Math.PI;
+    return b.giro;
   }
 
   // peixe saltando ou bicho voando (devolve false se não é um deles)
@@ -1553,14 +1584,14 @@ export class Ambiente {
       const s = p.st;
       if (!s?.presente || p.ty !== linha) continue;
       ctx.globalAlpha = s.a;
-      const spr = S.esquilo;
+      const spr = this.spr3d("esquilo") || S.esquilo;
       this.blit(s.dir > 0 ? spr.d : spr.e, p.x - spr.w / 2, p.y - spr.h + (Math.sin(t * 3 + p.x) > 0.8 ? -1 : 0), spr.w, spr.h);
     }
     for (const p of e.pedrasCobra) {
       const s = p.st;
       if (!s || s.a <= 0 || p.ty !== linha) continue;
       ctx.globalAlpha = s.a;
-      const spr = S.cobra, dir = p.x < p.pedraX ? -1 : 1;
+      const spr = this.spr3d("cobra") || S.cobra, dir = p.x < p.pedraX ? -1 : 1;
       const x = p.x + (p.pedraX - p.x) * (1 - s.a) * 0.6 - spr.w / 2, y = p.y - spr.h - (1 - s.a) * 3;
       this.blit(dir > 0 ? spr.d : spr.e, x, y, spr.w, spr.h);
       if (s.estado === "fora" && s.lingua < 0) { // língua bifurcada
@@ -1574,7 +1605,8 @@ export class Ambiente {
       if (s?.estado !== "ninho" || p.ty !== linha) continue;
       ctx.globalAlpha = 1;
       const bicando = s.bica > 0 && Math.floor(t * 16) % 2 ? -1 : 0;
-      this.blit(S.picapau.e, p.x + 1 + bicando, p.y - 5, S.picapau.w, S.picapau.h);
+      const pp = this.spr3d("picapau") || S.picapau;
+      this.blit(pp.e, p.x + 1 + bicando, p.y - 5 - (pp.h - S.picapau.h), pp.w, pp.h);
     }
     for (const p of e.tocas) {
       const s = p.st;
@@ -1830,7 +1862,8 @@ export class Ambiente {
   }
 
   blitParcial(img, x, y, w, h) { // só a parte de cima (o resto está "dentro" da água)
-    const E = 3;
-    this.m.ctx.drawImage(img, 0, 0, w, h, Math.round(x) * E, Math.round(y) * E, w * E, h * E);
+    const E = 3, k = Math.max(1, Math.round(img.width / w)); // os desenhos novos têm o dobro de pixels
+    this.m.ctx.drawImage(img, 0, 0, w * k, h * k, Math.round(x) * E, Math.round(y) * E, w * E, h * E);
   }
 }
+export { TIPOS }; // (para os testes automáticos)

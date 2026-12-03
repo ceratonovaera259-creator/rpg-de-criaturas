@@ -1,11 +1,10 @@
 {
- "versao": "4.0",
+ "versao": "4.1",
  "novidades": [
-  "BETA 4.0: PRIMEIRA PESSOA! Aperte V (ou o botão V no celular) para ver o mundo pelos olhos do Yanjiro. V de novo volta para a visão de cima.",
-  "O mundo fica \"3D feito de 2D\": árvores, montanhas, casas, bichos, seres, dragões e fósseis de pé, com neblina ao longe e um minimapa no canto.",
-  "DIA E NOITE: um dia dura 24 minutos. Sol, lua, estrelas, nuvens e pôr do sol. De noite a lava brilha e os vaga-lumes aparecem.",
-  "Clima de cada lugar: neve nos Picos, cinzas e brasas no Vulcão, folhas na floresta, poeira no deserto, chuva e raios no Planalto.",
-  "Mira: falar com os moradores, batalhar com as criaturas (elas pulam em você!) e fotografar só o que está na sua frente.",
-  "No PC: WASD anda, A/D vão de lado, o mouse vira (clique na tela). No celular: o analógico anda e arrastar o dedo na tela vira a cabeça."
+  "BETA 4.0 (atualização grande): na primeira pessoa, bichos, golens, demônios, raposas, lobos, papagaios e fantasmas agora são 3D de verdade, feitos de cubinhos.",
+  "Dragões espirituais viraram serpentes 3D, com cabeça grande, chifres, bigodes e crina. Os dragões do deserto ganharam asas de verdade.",
+  "4 DRAGÕES NOVOS: Gelo (Picos Gelados), Jade (Selva das Cachoeiras), Trovão (Planalto das Tempestades) e Infernal (Terras Demoníacas). São raros!",
+  "Centro de cura virou um prédio com cruz acesa, porta de vidro e janelas. As casas da Vila das Areias agora são de barro com toldo e porta em arco.",
+  "Árvores, dunas e pinheiros com textura de perto, chuva de areia e neve mais suave e várias correções visuais."
  ]
 }

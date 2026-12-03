@@ -11,6 +11,9 @@
 //
 // Coordenadas em pixels de arte do mundo (16 por tile), como no ambiente.js.
 
+import { Seres3D } from "./seres3d.js";
+import { Dragoes3D } from "./dragoes3d.js";
+
 const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 const escolher = (lista) => lista[Math.floor(Math.random() * lista.length)];
 const sortear = (pesos) => { // { nome: peso }
@@ -345,6 +348,9 @@ const ZONA_SERES = {
 const MAX_ZONA = { espiritual: 7, trilhas: 7, desfiladeiro: 7, reino: 9, pedra: 4, deserto: 1, dunas: 2 };
 const VEL = { fantasma: 7, raposa: 22, raposaHostil: 18, serpente: 9, lobo: 12, golem: 3, golemPedra: 3, golemCristal: 4, golemAreia: 3 };
 const SOPRO_AREIA = ["#fff0c0", "#e8c070", "#b07a30"]; // o dragão do deserto sopra areia quente
+// Parte 15: dragões serpente novos. nivel: 6 gelo (Picos Gelados), 7 jade (Selva), 8 trovão (Planalto), 9 infernal
+const SOPRO_NOVO = { 6: ["#ffffff", "#c8f0ff", "#7ac8ff"], 7: ["#e0fff0", "#7ae8c8", "#2a9a8a"], 8: ["#ffffd0", "#fff040", "#a08aff"], 9: ["#ffe08a", "#ff6a1a", "#8a0a0a"] };
+const soproDe = (n) => SOPRO_NOVO[n] || (n >= 4 ? SOPRO_AREIA : CHAMA_ESPIRITUAL[n]);
 const CORES_PAPAGAIO = [["#e8202a", "#ffd83a", "#2a6ae8"], ["#2a8ae8", "#ffd83a", "#1a3a8a"], ["#3ac83a", "#ff3a2a", "#ffd83a"], ["#ffcf1a", "#2ab8e8", "#e86a1a"]];
 
 export class Sobrenatural {
@@ -366,7 +372,9 @@ export class Sobrenatural {
     this.raios = [];
     this.relogioRaio = rnd(2, 5);
     this.relogioAves = rnd(3, 8);
-    for (const t of Object.keys(DEMONIOS)) this.spr.demonios[t] = criarDemonio(t);
+    for (const t of Object.keys(DEMONIOS)) { this.spr.demonios[t] = criarDemonio(t); this.spr.demonios[t].tipo = t; }
+    this.d3d = new Dragoes3D(); // Beta 4.0 Parte 14: dragões com DNA novo
+    this.s3d = new Seres3D(); // Beta 4.0 Parte 13: os seres redesenhados (montados aos poucos)
     this.spr.dragoes = [0, 1, 2, 3, 4, 5].map(criarDragao);
     this.relogioDragaoAreia = rnd(20, 45);
     this.chefes = (this.m.m.chefes || []).map((c) => ({ ...c, x: c.x * 16 + 8, y: c.y * 16 + 15, fase: rnd(10), ty: c.y }));
@@ -448,7 +456,7 @@ export class Sobrenatural {
       else if (nome === "fantasma") {
         const esp = escolher(Object.keys(a.criaturas));
         if (!this.spr.fantasmas.has(esp)) this.spr.fantasmas.set(esp, criarFantasma(a.spriteCriatura(esp)));
-        ser.spr = this.spr.fantasmas.get(esp); ser.vel = VEL.fantasma;
+        ser.spr = this.spr.fantasmas.get(esp); ser.vel = VEL.fantasma; ser.esp = esp;
       } else if (nome === "serpente") {
         ser.vel = VEL.serpente; ser.corpo = Array.from({ length: 26 }, () => ({ x, y })); ser.ang = rnd(6.28);
       } else ser.vel = VEL[nome];
@@ -671,13 +679,26 @@ export class Sobrenatural {
         nivel: Math.random() < 0.7 ? 4 : 5, sopro: rnd(2, 4) });
       a.somDe("rugido", a.jx + lado * -100, a.jy, 0.8);
     }
+    // Parte 15: dragões serpente novos nos outros biomas (raros, um de cada vez)
+    this.relogioDragaoNovo = (this.relogioDragaoNovo ?? rnd(15, 35)) - dt;
+    if (this.relogioDragaoNovo <= 0 && this.dragoes.length < 1) {
+      const tx = Math.floor(a.jx / 16), ty = Math.floor(a.jy / 16), c = this.m.dentro(tx, ty) ? this.m.tile(tx, ty) : null;
+      const nivel = c === "N" ? 6 : zd === "selva" ? 7 : zd === "planalto" ? 8 : ["fogo", "trilhas", "desfiladeiro", "reino"].includes(zd) ? 9 : 0;
+      this.relogioDragaoNovo = rnd(35, 75);
+      if (nivel) {
+        const lado = Math.random() < 0.5 ? 1 : -1;
+        this.dragoes.push({ x: lado > 0 ? v.x0 - 40 : v.x1 + 40, y: rnd(v.y0 + 40, v.y1 - 50), dir: lado, vx: lado * rnd(34, 46), alt: rnd(52, 72), fase: 0, nivel, sopro: rnd(1.5, 4) });
+        a.somDe("rugido", a.jx + lado * -100, a.jy, 0.85);
+      }
+    }
+    for (const d of this.dragoes) this.d3d.modelo(d.nivel, 0); // já vai montando o dragão novo enquanto ele chega
     this.dragoes = this.dragoes.filter((d) => {
       d.fase += dt; d.x += d.vx * dt; d.y += Math.sin(d.fase * 0.8) * 6 * dt;
       d.sopro -= dt;
       if (d.sopro < 0 && d.sopro > -0.9) { // sopro de chama espiritual
         const boca = { x: d.x + d.dir * 20, y: d.y - d.alt - 3 };
         for (let i = 0; i < 3; i++) {
-          this.particulas.push({ k: "sopro", x: boca.x, y: boca.y, vx: d.dir * rnd(50, 80), vy: rnd(10, 30), vida: 0, max: rnd(0.4, 0.7), cor: d.nivel >= 4 ? SOPRO_AREIA : CHAMA_ESPIRITUAL[d.nivel] });
+          this.particulas.push({ k: "sopro", x: boca.x, y: boca.y, vx: d.dir * rnd(50, 80), vy: rnd(10, 30), vida: 0, max: rnd(0.4, 0.7), cor: soproDe(d.nivel) });
         }
       } else if (d.sopro <= -0.9) d.sopro = rnd(2.5, 5);
       return !(d.fase > 2 && this.longe(d.x, d.y - d.alt, 80));
@@ -707,15 +728,27 @@ export class Sobrenatural {
     }
   }
 
+  // Parte 13: pose do ser redesenhado (p parado, a0..a3 andando, u uivando)
+  pose3d(s) {
+    if (s.estado === "uivando") return "u";
+    if (s.estado !== "andando" && s.estado !== "guiando") return "p";
+    const v = s.demonio ? 1.3 : s.nome?.startsWith("golem") ? 0.7 : s.nome === "lobo" ? 1.4 : 2.6;
+    return "a" + (Math.floor(((s.fase * v) % 1) * 4) % 4);
+  }
   desenharSer(s, t) {
     const ctx = this.m.ctx;
     ctx.globalAlpha = Math.max(0, s.a);
     if (s.nome === "serpente") this.desenharSerpente(s, t);
-    else if (s.demonio) this.desenharDemonio(s.spr, s.x, s.y, s.dir, s.fase, s.estado === "andando");
+    else if (s.demonio) this.desenharDemonio(s.spr, s.x, s.y, s.dir, s.fase, s.estado === "andando", true, this.pose3d(s));
     else if (s.nome === "fantasma") {
       const dy = Math.round(Math.sin(s.fase * 2) * 2) - 3;
       ctx.globalAlpha = s.a * (0.55 + 0.15 * Math.sin(s.fase * 3));
       this.a.blit(s.dir > 0 ? s.spr.d : s.spr.e, s.x - s.spr.w / 2, s.y - s.spr.h + dy, s.spr.w, s.spr.h);
+    } else if (s.nome.startsWith("golem") && this.s3d.topo(s.nome, this.pose3d(s), this.spr[s.nome])) { // Parte 13: golem novo
+      const spr = this.s3d.topo(s.nome, this.pose3d(s), this.spr[s.nome]);
+      this.a.sombraChao(s.x, s.y, 7);
+      if (s.nome === "golemCristal") ctx.globalAlpha = Math.max(0, s.a) * 0.9;
+      this.a.blit(s.dir > 0 ? spr.d : spr.e, s.x - spr.w / 2, s.y - spr.h + 1, spr.w, spr.h);
     } else if (s.nome.startsWith("golem")) {
       const spr = this.spr[s.nome];
       this.a.sombraChao(s.x, s.y, 7);
@@ -725,6 +758,13 @@ export class Sobrenatural {
       ctx.globalAlpha = Math.max(0, s.a) * (0.4 + 0.5 * Math.sin(t * 2 + s.fase));
       ctx.fillStyle = spr.brilho;
       for (const [rx, ry] of spr.runas) this.m.px(Math.round(s.x - spr.w / 2) + rx, Math.round(s.y - spr.h + 1 + dy) + ry);
+    } else if (this.s3d.topo(s.nome, this.pose3d(s), this.spr[s.nome])) { // Parte 13: raposa e lobo novos
+      const spr = this.s3d.topo(s.nome, this.pose3d(s), this.spr[s.nome]);
+      this.a.sombraChao(s.x, s.y, Math.ceil(spr.w * 0.3));
+      ctx.globalAlpha = Math.max(0, s.a) * 0.95;
+      ctx.shadowColor = s.nome === "raposaHostil" ? "#ff5a7a" : "#9ae8ff"; ctx.shadowBlur = 8; // brilho espiritual
+      this.a.blit(s.dir > 0 ? spr.d : spr.e, s.x - spr.w / 2, s.y - spr.h + 1, spr.w, spr.h);
+      ctx.shadowBlur = 0;
     } else {
       const spr = this.spr[s.nome], movendo = s.estado === "andando" || s.estado === "guiando";
       const q = movendo ? Math.floor(s.fase * (s.nome === "lobo" ? 5 : 9)) % 2 : 0;
@@ -741,8 +781,20 @@ export class Sobrenatural {
     ctx.globalAlpha = 1;
   }
 
+  quadroDragao(d) { return Math.floor(d.fase * (d.nivel === 4 || d.nivel === 5 ? 5 : 3)) % 4; }
   desenharDragao(d) {
+    const novo = this.d3d.topo(d.nivel, this.quadroDragao(d));
+    if (novo) { // Parte 14: o dragão novo, com o corpo ondulando (espiritual) ou batendo as asas (deserto)
+      const ctx = this.m.ctx;
+      if (!this.a.semSombra) { ctx.globalAlpha = 0.18; ctx.fillStyle = "#000"; this.m.px(Math.round(d.x - novo.w * 0.35), Math.round(d.y), Math.round(novo.w * 0.7), 3); }
+      ctx.globalAlpha = 0.97;
+      if (d.nivel < 4 || d.nivel >= 6) { ctx.shadowColor = soproDe(d.nivel)[1]; ctx.shadowBlur = 10; }
+      this.a.blit(d.dir > 0 ? novo.d : novo.e, d.x - novo.w / 2, d.y - d.alt - novo.h / 2, novo.w, novo.h);
+      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      return;
+    }
     const ctx = this.m.ctx, spr = this.spr.dragoes[d.nivel], q = Math.floor(d.fase * 4) % 2;
+    if (!spr) return; // os dragões novos só existem no desenho novo (aparecem assim que ele fica pronto)
     if (!this.a.semSombra) {
       ctx.globalAlpha = 0.18; ctx.fillStyle = "#000"; // sombra no chão
       this.m.px(Math.round(d.x - 14), Math.round(d.y), 28, 3);
@@ -752,7 +804,18 @@ export class Sobrenatural {
     ctx.globalAlpha = 1;
   }
 
-  desenharDemonio(spr, x, y, dir, fase, andando, sombra = true) {
+  desenharDemonio(spr, x, y, dir, fase, andando, sombra = true, pose = "p") {
+    const novo = this.s3d.topo(spr.tipo, pose, spr);
+    if (novo) { // Parte 13: o demônio redesenhado (os olhos já brilham no próprio desenho)
+      if (sombra) this.a.sombraChao(x, y, Math.ceil(novo.w * 0.3));
+      const ctx0 = this.m.ctx;
+      ctx0.shadowColor = spr.info.chama[1];
+      ctx0.shadowBlur = (spr.info.chefe ? 16 : 9) + 4 * Math.sin(fase * 4);
+      const dy0 = andando ? 0 : (Math.sin(fase * 2.2) > 0.5 ? -1 : 0);
+      this.a.blit(dir > 0 ? novo.d : novo.e, Math.round(x - novo.w / 2), Math.round(y - novo.h + 1 + dy0), novo.w, novo.h);
+      ctx0.shadowBlur = 0;
+      return;
+    }
     const dy = andando ? -Math.round(Math.abs(Math.sin(fase * 7)) * 1.5) : (Math.sin(fase * 2.2) > 0.5 ? -1 : 0);
     if (sombra) this.a.sombraChao(x, y, Math.ceil(spr.w * 0.32));
     const X = Math.round(x - spr.w / 2), Y = Math.round(y - spr.h + 1 + dy);

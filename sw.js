@@ -1,7 +1,7 @@
-// Gerado por ferramentas/publicar.py — versão 4.0
+// Gerado por ferramentas/publicar.py — versão 4.1
 // Busca sempre a versão nova na internet primeiro; sem internet, usa a cópia guardada no aparelho.
-const CACHE = "rpg-4.0";
-const ARQUIVOS = ["./", "css/estilo.css", "dados/criaturas.json", "dados/golpes.json", "dados/mapa.json", "dados/missoes.json", "dados/tipos.json", "dados/versao.json", "icones/icone-192.png", "icones/icone-512.png", "index.html", "js/ambiente.js", "js/api.js", "js/arvores.js", "js/batalha.js", "js/bolsa.js", "js/cenarios.js", "js/construcoes.js", "js/dia.js", "js/efeitos.js", "js/main.js", "js/mapa.js", "js/moradores.js", "js/motor.js", "js/personagem.js", "js/primeira.js", "js/sobrenatural.js", "js/som.js", "js/sprites.js", "manifest.webmanifest"];
+const CACHE = "rpg-4.1";
+const ARQUIVOS = ["./", "css/estilo.css", "dados/criaturas.json", "dados/golpes.json", "dados/mapa.json", "dados/missoes.json", "dados/tipos.json", "dados/versao.json", "icones/icone-192.png", "icones/icone-512.png", "index.html", "js/ambiente.js", "js/api.js", "js/arvores.js", "js/batalha.js", "js/bichos3d.js", "js/bolsa.js", "js/cenarios.js", "js/construcoes.js", "js/dia.js", "js/dragoes3d.js", "js/efeitos.js", "js/main.js", "js/mapa.js", "js/moradores.js", "js/motor.js", "js/personagem.js", "js/primeira.js", "js/relevo.js", "js/seres3d.js", "js/sobrenatural.js", "js/som.js", "js/sprites.js", "js/voxels.js", "manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).catch(() => {}));

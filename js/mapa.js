@@ -39,9 +39,34 @@ const TR = 12, AF = 13, PL = 14, PE = 15, FG = 16, DU = 17, RV = 18; // Parte 10
 const SOLO = { G: GR, F: FL, D: AR, N: NE, V: CI, L: LA, "~": AG, "=": AG, ".": CA, E: ES, Q: DM, J: DS, ",": FO, M: LA,
   O: TR, w: AF, Y: AG, I: PL, P: PE, K: FG, k: FG, d: DU, v: RV };
 const ehAguaS = (s) => s === AG || s === AF;
-export { SOLO, ES, DM, DS, FO, TR, AF, PL, PE, FG, DU, RV };
+export { SOLO, ES, DM, DS, FO, TR, AF, PL, PE, FG, DU, RV, h as hashMapa, alturaSolo };
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+// Beta 4.0 · Parte 11: relevo fininho do chão (vale para as duas visões).
+// Cada solo ganha uma "altura" de pixel (tufos de grama, ondinhas e cristas de duna, montinhos de neve,
+// pedrinhas do cascalho...). A luz vem do alto à esquerda: o lado de cima/esquerda de cada saliência
+// fica mais claro e o de baixo/direita mais escuro. Assim o chão deixa de ser liso, sem perder o pixel art.
+function alturaSolo(g, X, Y) {
+  switch (g) {
+    case GR: case FL: case TR: case PL: case ES: // tufos de grama
+      return ruido(X / 1.6, Y / 1.6, 70) * 1.2 + ruido(X / 4.5, Y / 4.5, 71) * 1.1;
+    case AR: // ondinhas de vento na areia
+      return Math.sin(X * 0.55 + Y * 0.3 + ruido(X / 10, Y / 10, 72) * 5) * 0.9 + ruido(X / 3, Y / 3, 77) * 0.5;
+    case DU: { // dunas: corpo grande (com crista) e ondinhas por cima
+      const b = X * 0.05 + Y * 0.085 + ruido(X / 34, Y / 34, 73) * 5;
+      const corpo = Math.sin(b) + 0.35 * Math.sin(2 * b + 1.2); // um lado mais íngreme que o outro
+      return corpo * 5 + Math.sin(X * 0.62 + Y * 0.34 + ruido(X / 9, Y / 9, 53) * 5) * 0.8;
+    }
+    case NE: return ruido(X / 5, Y / 5, 74) * 2.2 + ruido(X / 1.8, Y / 1.8, 78) * 0.5; // montinhos de neve
+    case CA: return ruido(X / 1.5, Y / 1.5, 75) * 1.4;                               // trilha batida com pedrisco
+    case PE: case CI: case DM: case DS: case FG: case FO: case RV:
+      return ruido(X / 2.2, Y / 2.2, 76) * 1.6 + ruido(X / 6, Y / 6, 79) * 1.2;      // chão de pedra e cinza
+  }
+  return 0;
+}
+const FORCA_RELEVO = { [GR]: 0.17, [FL]: 0.17, [TR]: 0.17, [PL]: 0.15, [ES]: 0.15, [AR]: 0.16, [DU]: 0.2, [NE]: 0.09, [CA]: 0.16,
+  [PE]: 0.16, [CI]: 0.14, [DM]: 0.14, [DS]: 0.14, [FG]: 0.14, [FO]: 0.14, [RV]: 0.12 };
 const pal = (...hs) => hs.map(rgb);
 
 const CORES = { // do mais escuro para o mais claro
@@ -572,7 +597,13 @@ export class Mapa {
     for (let j = 0; j < hh; j++) {
       for (let i = 0; i < w; i++) {
         const X = X0 + i, Y = Y0 + j;
-        let c = this.corDoPixel(em(X, Y), X, Y, em, prof);
+        const g = em(X, Y);
+        let c = this.corDoPixel(g, X, Y, em, prof);
+        const fr = FORCA_RELEVO[g];
+        if (fr) { // Parte 11: luz no relevo fininho do chão
+          const k = Math.max(0.74, Math.min(1.24, 1 + (alturaSolo(g, X, Y) - alturaSolo(g, X - 1, Y - 1)) * fr));
+          c = [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
+        }
         const tx = X >> 4, ty = Y >> 4, u = X & 15, v = Y & 15;
         const obj = this.tile(tx, ty);
         if (obj === "T" && ((u - 8.5) / 7) ** 2 + ((v - 14) / 2.6) ** 2 <= 1) c = c.map((k) => k * 0.68); // sombra da árvore
