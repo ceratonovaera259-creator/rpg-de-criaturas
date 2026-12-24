@@ -593,7 +593,10 @@ export class Ambiente {
       const d = ((x - r.x) / r.rx) ** 2 + ((y - r.y) / r.ry) ** 2;
       if (d < 1 && r.rx * r.ry < menor) { menor = r.rx * r.ry; melhor = r.nome; }
     }
-    return melhor || (zona && ZONAS[zona]) || "Campos Verdes";
+    if (melhor || zona) return melhor || ZONAS[zona];
+    // fora das elipses vale o chão em volta (a beira do vulcão não é "Campos Verdes")
+    const CHAO = { vulcao: "Vulcão Rubro", gelo: "Picos Gelados", floresta: "Floresta Sombria" };
+    return CHAO[Object.keys(CHAO).find((a) => this.alvo[a] > 0.5)] || "Campos Verdes";
   }
 
   // ---------- Nascimento dos bichos ----------
@@ -1079,6 +1082,14 @@ export class Ambiente {
         const x = s.estado === "ninho" ? p.x : s.x, y = s.estado === "ninho" ? p.y : s.y;
         if (naTela(x, y)) lista.push({ alvo: "picapau", ref: p });
       }
+    }
+    // Beta 3.0 Parte 2: os seres das terras novas, os papagaios e os dragões também saem na foto
+    const sob = this.sob, DRAGAO = { 4: "dragao_areia", 5: "dragao_areia", 6: "dragao_gelo", 7: "dragao_jade", 8: "dragao_trovao", 9: "dragao_infernal" };
+    if (sob) {
+      const noAr = (b) => naTela(b.x, visivel ? b.y : b.y - (b.alt || 0)); // na visão de cima ele aparece mais no alto
+      for (const s of sob.seres) if (s.a > 0.3 && naTela(s.x, s.y)) lista.push({ alvo: s.demonio ? "demonio" : s.nome, ref: s });
+      for (const b of sob.aves) if (noAr(b)) lista.push({ alvo: "papagaio", ref: b });
+      for (const d of sob.dragoes) if (noAr(d)) lista.push({ alvo: DRAGAO[d.nivel] || "dragao_espiritual", ref: d });
     }
     return lista;
   }

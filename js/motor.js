@@ -72,27 +72,29 @@ export class Motor {
     return c;
   }
   curar(c) { c.hp = this.status(c).hp_max; }
+  aprender(c, g) {
+    if (c.golpes.includes(g)) return [];
+    const novo = this.G[g];
+    if (c.golpes.length < 4) { c.golpes.push(g); return [`${this.nome(c)} aprendeu ${novo.nome}!`]; }
+    const fraco = c.golpes.reduce((a, b) => (this.G[b].poder < this.G[a].poder ? b : a));
+    if (novo.poder <= this.G[fraco].poder) return [];
+    c.golpes[c.golpes.indexOf(fraco)] = g;
+    return [`${this.nome(c)} esqueceu ${this.G[fraco].nome} e aprendeu ${novo.nome}!`];
+  }
   aprenderNoNivel(c) {
-    const log = [];
-    for (const [n, g] of this.C[c.especie].aprende) {
-      if (n !== c.nivel || c.golpes.includes(g)) continue;
-      const novo = this.G[g];
-      if (c.golpes.length < 4) { c.golpes.push(g); log.push(`${this.nome(c)} aprendeu ${novo.nome}!`); continue; }
-      const fraco = c.golpes.reduce((a, b) => (this.G[b].poder < this.G[a].poder ? b : a));
-      if (novo.poder > this.G[fraco].poder) {
-        c.golpes[c.golpes.indexOf(fraco)] = g;
-        log.push(`${this.nome(c)} esqueceu ${this.G[fraco].nome} e aprendeu ${novo.nome}!`);
-      }
-    }
-    return log;
+    return this.C[c.especie].aprende.filter(([n]) => n === c.nivel).flatMap(([, g]) => this.aprender(c, g));
+  }
+  aprenderDaEvolucao(c, antes) { // quem evolui depois do nível mínimo não perde os golpes novos da evolução
+    const conhecidos = new Set(this.C[antes].aprende.map(([, g]) => g));
+    return this.C[c.especie].aprende.filter(([n, g]) => n <= c.nivel && !conhecidos.has(g)).flatMap(([, g]) => this.aprender(c, g));
   }
   verificarEvolucao(c, terreno) {
     for (const evo of this.C[c.especie].evolucoes || []) {
       if (c.nivel < evo.nivel || (evo.terreno && evo.terreno !== terreno)) continue;
-      const antigo = this.nome(c), hpAntigo = this.status(c).hp_max;
+      const antes = c.especie, antigo = this.nome(c), hpAntigo = this.status(c).hp_max;
       c.especie = evo.para;
       c.hp += this.status(c).hp_max - hpAntigo;
-      return [`O quê?! ${antigo} está evoluindo...`, `${antigo} evoluiu para ${this.nome(c)}!`, ...this.aprenderNoNivel(c)];
+      return [`O quê?! ${antigo} está evoluindo...`, `${antigo} evoluiu para ${this.nome(c)}!`, ...this.aprenderNoNivel(c), ...this.aprenderDaEvolucao(c, antes)];
     }
     return [];
   }
@@ -157,8 +159,9 @@ export class Motor {
       j.x += dx; j.y += dy; andou++;
       if (this.terrenoEm(j.x, j.y).nome === "centro de cura") {
         for (const c of this.estado.time) this.curar(c);
-        if (!eventos.length) eventos.push("Suas criaturas foram totalmente curadas!");
+        if (!eventos.includes("Suas criaturas foram totalmente curadas!")) eventos.push("Suas criaturas foram totalmente curadas!");
       }
+      eventos.push(...this.contarVisita());
     }
     if (!andou) return { estado: this.publico(), eventos, moveu: false };
     const visita = this.contarPassos(andou);
@@ -251,8 +254,7 @@ export class Motor {
     return { missoes: e.missoes, itens: e.itens, yanjiro: { xp, nivel: n, xp_nivel: this.xpDoNivel(n), xp_proximo: this.xpDoNivel(n + 1) } };
   }
   nomeAlvo(alvo) {
-    const N = { esquilo: "Esquilo", picapau: "Pica-pau", cobra: "Cobra", pinguim: "Pinguim", vulto: "Sombra dos Picos", fossil: "Fóssil" };
-    return N[alvo] || this.C[alvo]?.nome || alvo;
+    return this.MS.alvos[alvo] || this.C[alvo]?.nome || alvo;
   }
   quantas(especie) { return [...this.estado.time, ...this.estado.caixa].filter((c) => c.especie === especie).length; }
   podeEntregar(m) {
@@ -266,11 +268,47 @@ export class Motor {
     const tirarDoTime = Object.values(sobra).reduce((a, b) => a + b, 0);
     return this.estado.time.length - tirarDoTime >= 1;
   }
-  fotosOk(m, reg) { return m.objetivos.every((o) => o.tipo !== "foto" || (reg.fotos?.[o.alvo] || 0) >= o.qtd); }
-  objetivosOk(m, reg) { return this.fotosOk(m, reg) && this.podeEntregar(m); }
+  feito(reg, o) { // um objetivo só (as criaturas para entregar contam as do time e as da bolsa)
+    if (o.tipo === "foto") return (reg.fotos?.[o.alvo] || 0) >= o.qtd;
+    if (o.tipo === "derrotar") return (reg.derrotas?.[o.especie] || 0) >= o.qtd;
+    if (o.tipo === "visitar") return !!reg.visitas?.includes(o.lugar);
+    return this.quantas(o.especie) >= o.qtd;
+  }
+  objetivosOk(m, reg) { return m.objetivos.every((o) => this.feito(reg, o)) && this.podeEntregar(m); }
+  avisarPronta(m, reg, eventos, inicio = "Tudo pronto!") {
+    if (!this.objetivosOk(m, reg)) return;
+    const quem = this.MS.npcs[m.entrega || m.npc];
+    eventos.push(`${inicio} Volte e fale com: ${quem.nome} (${quem.vila}).`);
+  }
+  ativas() { return this.MS.missoes.map((m) => [m, this.estado.missoes[m.id]]).filter(([, reg]) => reg?.estado === "ativa"); }
+  contarDerrota(especie) { // uma criatura selvagem desmaiou
+    const eventos = [];
+    for (const [m, reg] of this.ativas()) for (const o of m.objetivos) {
+      if (o.tipo !== "derrotar" || o.especie !== especie || this.feito(reg, o)) continue;
+      const d = (reg.derrotas ??= {});
+      d[especie] = (d[especie] || 0) + 1;
+      eventos.push(`⚔️ ${m.titulo}: ${d[especie]}/${o.qtd}`);
+      this.avisarPronta(m, reg, eventos);
+    }
+    return eventos;
+  }
+  contarVisita() { // missões de explorar: o jogador chegou no lugar? (as elipses das regiões do mapa)
+    const j = this.estado.jogador, eventos = [];
+    for (const [m, reg] of this.ativas()) for (const o of m.objetivos) {
+      if (o.tipo !== "visitar" || this.feito(reg, o)) continue;
+      if (this.M.regioes.some((r) => r.nome === o.lugar && ((j.x - r.x) / r.rx) ** 2 + ((j.y - r.y) / r.ry) ** 2 < 1)) {
+        (reg.visitas ??= []).push(o.lugar);
+        eventos.push(`🧭 Você encontrou: ${o.lugar}!`);
+        this.avisarPronta(m, reg, eventos);
+      }
+    }
+    return eventos;
+  }
   progresso(m, reg) {
     return m.objetivos.map((o) => o.tipo === "foto"
       ? `📸 ${this.nomeAlvo(o.alvo)}: ${Math.min(o.qtd, reg.fotos?.[o.alvo] || 0)}/${o.qtd}`
+      : o.tipo === "derrotar" ? `⚔️ Derrotar ${this.C[o.especie].nome}: ${Math.min(o.qtd, reg.derrotas?.[o.especie] || 0)}/${o.qtd}`
+      : o.tipo === "visitar" ? `🧭 ${o.lugar}: ${this.feito(reg, o) ? "visitado ✓" : "ainda não visitado"}`
       : `🐾 ${this.C[o.especie].nome}: ${Math.min(o.qtd, this.quantas(o.especie))}/${o.qtd}`);
   }
   disponivel(m) {
@@ -324,7 +362,7 @@ export class Motor {
       if (entrega === npcId) {
         if (this.objetivosOk(m, reg)) return { npc: npcId, falas: m.fim, recompensa: this.concluir(m) };
         const falas = [m.lembrete];
-        if (this.fotosOk(m, reg) && m.objetivos.every((o) => o.tipo !== "entregar" || this.quantas(o.especie) >= o.qtd))
+        if (m.objetivos.every((o) => this.feito(reg, o)))
           falas.push("Mas você precisa ficar com pelo menos uma criatura no time! Pegue outra da bolsa antes de entregar.");
         return { npc: npcId, falas, progresso: this.progresso(m, reg), titulo: m.titulo };
       }
@@ -373,10 +411,7 @@ export class Motor {
             fotos[base] = (fotos[base] || 0) + 1;
             eventos.push(`📸 Foto: ${this.nomeAlvo(base)}! (${fotos[base]}/${o.qtd})`);
           }
-          if (this.objetivosOk(m, reg) && this.fotosOk(m, reg)) {
-            const quem = this.MS.npcs[m.entrega || m.npc];
-            eventos.push(`Fotos completas! Volte e fale com: ${quem.nome} (${quem.vila}).`);
-          }
+          this.avisarPronta(m, reg, eventos, "Fotos completas!");
         }
       }
     }
@@ -467,6 +502,7 @@ export class Motor {
       log.push(`${this.nome(ini)} selvagem desmaiou!`);
       const xp = Math.floor((this.C[ini.especie].xp_base * ini.nivel) / 4);
       if (jog.hp > 0) log.push(...this.ganharXp(jog, xp, b.terreno));
+      log.push(...this.contarDerrota(ini.especie));
       e.batalha = null;
       return log;
     }

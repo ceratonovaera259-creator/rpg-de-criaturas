@@ -762,6 +762,7 @@ const MOLDES = {
   },
 };
 
+export { MOLDES }; // (a capa redesenha as mesmas formas em 2D: ferramentas/capa)
 function moldeGenerico(c) { // espécie sem molde: bolinha simples, para não quebrar
   return { mats: () => ({ corpo: c, barriga: creme(c) }), desenhar(p) { p.el(16, 23, 9, 8, "corpo", { brilho: 1 }); p.el(14, 26, 5, 3.5, "barriga", { semLinha: 1 }); p.olho(12, 22, 1.8); p.olho(18, 22, 1.5); } };
 }

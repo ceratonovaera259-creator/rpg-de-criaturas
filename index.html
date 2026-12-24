@@ -18,12 +18,19 @@
   </script>
 </head>
 <body>
+  <!-- Capa do jogo (só no celular): aparece enquanto o jogo carrega; um toque começa a jogar -->
+  <div id="capa">
+    <img src="img/capa.webp" alt="RPG de Criaturas" draggable="false">
+    <span id="capa-toque">Carregando...</span>
+  </div>
+  <script>if (window.RPG_LOCAL || matchMedia("(pointer: coarse)").matches) document.documentElement.classList.add("com-capa");</script>
   <div id="jogo">
     <canvas id="tela" width="960" height="720"></canvas>
 
     <div id="hud" class="oculto">
       <span id="hud-terreno"></span>
-      <span class="dica"><span class="so-teclado">WASD andar · E falar · F foto · J diário · T time · B bolsa · C casaco · M som · V visão</span><span class="so-toque">Beta 4.0</span> <span id="hud-som"></span></span>
+      <span class="dica"><span class="so-teclado">WASD andar · E falar · F foto · J diário · T time · B bolsa · C casaco · M som · V visão</span><span class="so-toque">Beta 4.0</span></span>
+      <span id="hud-som"></span>
     </div>
     <!-- Barras do Yanjiro (Beta 1.0: só o visual, ainda não descem) -->
     <div id="barras" class="oculto">

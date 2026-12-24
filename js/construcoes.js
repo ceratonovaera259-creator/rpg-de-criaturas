@@ -132,6 +132,47 @@ function casaAreia() { // casa de adobe de teto reto, com toldo listrado e potes
   return pc.c;
 }
 
+// Beta 3.0 Parte 2: casas das vilas novas. Todas têm o mesmo molde (parede, porta, 2 janelas e telhado de
+// duas águas), então a primeira pessoa também sabe montar; muda o material e os enfeites de cada lugar.
+function casaVila({ parede, telhado, semente, porta = "#5a361c", moldura = "#3a2412", contorno = "#1a1018", enfeite }) {
+  const pc = new Pincel(30, 30);
+  for (let y = 15; y < 29; y++) for (let x = 4; x < 26; x++) pc.p(x, y, parede(x, y, h(x, y, semente)));
+  pc.r(12, 20, 6, 9, moldura); pc.r(13, 19, 4, 1, moldura); pc.r(13, 21, 4, 8, porta); pc.p(16, 25, "#ffd84a");
+  janela(pc, 6, 19, 3, 4, moldura); janela(pc, 21, 19, 3, 4, moldura);
+  telhadoTriangulo(pc, 2, 27, 15, 13, telhado, semente + 1);
+  enfeite?.(pc);
+  pc.contorno(contorno);
+  return pc.c;
+}
+const tabuas = (a, b, c) => (x, y, r) => (y % 4 === 0 ? a : r < 0.12 ? c : b); // tábuas deitadas
+const blocos = (junta, claro, medio) => (x, y, r) => ((y % 4 === 0 || (x + Math.floor(y / 4) * 3) % 6 === 0) ? junta : x < 9 || r < 0.12 ? claro : medio); // pedras
+function floreira(pc, x) { pc.r(x, 24, 5, 1, "#7a4a24"); for (const [i, c] of ["#e8506a", "#5fb04a", "#ffd23a", "#5fb04a", "#e8506a"].entries()) pc.p(x + i, 23, c); }
+
+const casaPalha = () => casaVila({ // Clareira: madeira clara com telhado de palha
+  parede: tabuas("#a87a48", "#d8b07a", "#c89a62"), telhado: ["#a87a2c", "#d0a448", "#ecc86a"], semente: 141, contorno: "#3a2412",
+  enfeite: (pc) => { floreira(pc, 5); floreira(pc, 20); for (let x = 3; x < 27; x += 2) pc.p(x, 16, "#d0a448"); },
+});
+const casaTelha = () => casaVila({ // Clareira: madeira clara com telha de barro
+  parede: tabuas("#b08a58", "#e4c28e", "#d0a870"), telhado: ["#8a3420", "#b84c30", "#d86a48"], semente: 143, contorno: "#3a2412",
+  enfeite: (pc) => { floreira(pc, 5); floreira(pc, 20); },
+});
+const casaBrasa = () => casaVila({ // Vulcão: basalto com telhado de placas escuras e uma forja acesa do lado
+  parede: blocos("#1a100e", "#6a5146", "#4a332c"), telhado: ["#1e1a1e", "#3a3236", "#5a4e50"], semente: 145, porta: "#7a3a1c", moldura: "#1a100e", contorno: "#0a0605",
+  enfeite: (pc) => { pc.r(24, 25, 3, 3, "#2a1a16"); pc.r(24, 25, 3, 2, "#ff8a2a"); pc.p(25, 24, "#ffd84a"); for (const [x, y] of [[8, 9], [19, 11], [14, 6]]) pc.p(x, y, "#e8601e"); },
+});
+const casaCachoeira = () => casaVila({ // Selva: bambu com telhado de folhas de palmeira
+  parede: (x, y, r) => (x % 3 === 0 ? "#8a7a3a" : y % 7 === 0 ? "#a8923e" : r < 0.1 ? "#b8a850" : "#d0c068"), telhado: ["#2a6a24", "#3f8f34", "#66b84a"], semente: 147, contorno: "#1a2a10",
+  enfeite: (pc) => { for (let x = 1; x < 29; x += 3) { pc.p(x, 16, "#3f8f34"); pc.p(x + 1, 17, "#2a6a24"); } pc.p(4, 27, "#ff5a8a"); pc.p(5, 26, "#ff8ab0"); pc.p(5, 28, "#3f8f34"); },
+});
+const casaTrovao = () => casaVila({ // Planalto: ardósia, com um para-raios em cima
+  parede: blocos("#1c2228", "#64727e", "#48545e"), telhado: ["#242c36", "#3a4654", "#566476"], semente: 149, porta: "#34506a", moldura: "#12161a", contorno: "#0c1014",
+  enfeite: (pc) => { pc.r(15, 0, 1, 4, "#c8d0dc"); pc.p(14, 0, "#ffe85a"); pc.p(16, 0, "#ffe85a"); },
+});
+const casaCristal = () => casaVila({ // Rochedos: pedra clara com cristais crescendo na parede
+  parede: blocos("#5e5850", "#b8b0a4", "#968e82"), telhado: ["#4a4258", "#6a5e80", "#8c7ea8"], semente: 151, porta: "#5a4a6a", moldura: "#3a3440", contorno: "#1e1a24",
+  enfeite: (pc) => { for (const [x, a, c, l] of [[4, 5, "#2aa8d0", "#8af0ff"], [6, 3, "#8a4ad0", "#c8a0ff"], [24, 4, "#d04a8a", "#ffa0d0"], [26, 6, "#2aa8d0", "#8af0ff"]]) { pc.r(x, 29 - a, 1, a, c); pc.p(x, 29 - a, l); } },
+});
+
 function poco(estilo) { // poço de pedra com telhadinho e balde
   const pc = new Pincel(16, 20);
   const pedra = estilo === "areia" ? ["#b08050", "#d8b07a", "#f0d8a8"] : ["#5e5e62", "#8a8a90", "#b4b4ba"];
@@ -471,6 +512,7 @@ function curaFogo() { // posto de pedra com um fosso de água correndo em volta
 export function criarConstrucoes() {
   return {
     casaNeve: casaNeve(), casaMusgo: casaMusgo(), casaAreia: casaAreia(),
+    casaPalha: casaPalha(), casaTelha: casaTelha(), casaBrasa: casaBrasa(), casaCachoeira: casaCachoeira(), casaTrovao: casaTrovao(), casaCristal: casaCristal(),
     poco: poco("pedra"), pocoNeve: poco("neve"), pocoAreia: poco("areia"),
     bau: bau(),
     ruinasD: [pilar(1, false), pilar(2, true), estatua(), pilar(3, false)],

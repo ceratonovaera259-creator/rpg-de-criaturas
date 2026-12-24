@@ -70,6 +70,9 @@ const CEUS = {
 
 const rgbN = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const CEUS_N = Object.fromEntries(Object.entries(CEUS).map(([k, [a, b]]) => [k, [rgbN(a), rgbN(b)]]));
+// mata em cada tipo de solo (números de solo do mapa.js): areia, neve, vulcão, espiritual, cinzas, desfiladeiro, chamas...
+const COR_MATA = Object.fromEntries(Object.entries({ 2: "#8a8048", 3: "#7f9c96", 4: "#3a2a26", 8: "#2f7f96", 9: "#3a1618", 10: "#5e2a20",
+  12: "#2f8a2c", 14: "#26382e", 15: "#5a6258", 16: "#4a261a", 17: "#8a8048" }).map(([k, v]) => [k, rgbN(v)]));
 const COR_N = Object.fromEntries(Object.entries(COR_TILE).map(([k, v]) => [k, rgbN(v)]));
 const LITTLE = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const pack = (r, g, b) => (LITTLE ? (255 << 24) | (b << 16) | (g << 8) | r : (r << 24) | (g << 16) | (b << 8) | 255) >>> 0;
@@ -223,8 +226,8 @@ export class PrimeiraPessoa {
   bloqueado(tx, ty) {
     const t = this.mapa.m.terrenos[this.mapa.tile(tx, ty)];
     if (!t || t.bloqueia) return true;
-    for (const n of Object.values(this.moradores.npcs)) if (n.x === tx && n.y === ty) return true; // ninguém atravessa os moradores
-    return false;
+    if (tx === this.tile.x && ty === this.tile.y) return false; // onde já está (para nunca ficar preso)
+    return this.moradores.em(tx, ty); // ninguém atravessa os moradores
   }
   cabe(x, y) {
     for (let ty = Math.floor(y - RAIO); ty <= Math.floor(y + RAIO); ty++) {
@@ -475,7 +478,7 @@ export class PrimeiraPessoa {
         if (c) {
           if (LITTLE) { r = c & 255; g = (c >> 8) & 255; b = (c >> 16) & 255; } else { r = c >>> 24; g = (c >> 16) & 255; b = (c >> 8) & 255; }
         } else {
-          const k = COR_N[m.tile(X >> 4, Y >> 4)] || neb;
+          const k = this.corTile(m.tile(X >> 4, Y >> 4), X >> 4, Y >> 4) || neb;
           r = k[0]; g = k[1]; b = k[2];
         }
         // Parte 7: sombra parada no chão (árvores, casas, pé das montanhas)
@@ -890,6 +893,8 @@ export class PrimeiraPessoa {
     }
     return (this.altLonge = a);
   }
+  // cor de um tile (longe e no minimapa): as árvores seguem o chão onde estão (nada de mata verde no vulcão)
+  corTile(ch, x, y) { return ((ch === "T" || ch === "B") && COR_MATA[this.mapa.soloT[y]?.[x]]) || COR_N[ch]; }
   // altura num ponto qualquer: mistura os 4 tiles em volta, então o contorno vira encosta e pico (e não bloco)
   alturaEm(px, py) {
     const mm = this.mapa.m, L = mm.largura, A = mm.altura, a = this.alturasLonge();
@@ -920,7 +925,7 @@ export class PrimeiraPessoa {
         // cor do tile, com grão preso ao tile, sumindo na neblina conforme se afasta
         let f = (dd - comeco) / (LONGE_SIL - comeco);
         f = 0.5 + 0.42 * (f < 0 ? 0 : f > 1 ? 1 : f * (2 - f));
-        const base = COR_N[ch] || horiz, escuro = 1 - noite * 0.5;
+        const base = this.corTile(ch, tx, ty) || horiz, escuro = 1 - noite * 0.5;
         const v = (0.8 + 0.2 * hash(tx * 7, ty * 3)) * (0.82 + 0.06 * altura); // o alto pega mais luz
         const cor = (i, l) => Math.min(255, (base[i] * v * l * escuro) * (1 - f) + horiz[i] * f) | 0;
         const c1 = pack(cor(0, 1), cor(1, 1), cor(2, 1)), c2 = pack(cor(0, 1.3), cor(1, 1.3), cor(2, 1.3)); // fiozinho de luz no contorno
@@ -1388,7 +1393,7 @@ export class PrimeiraPessoa {
     const g = c.getContext("2d"), img = g.createImageData(c.width, c.height);
     for (let y = 0; y < mm.altura; y++) {
       for (let x = 0; x < mm.largura; x++) {
-        const k = COR_N[mm.linhas[y][x]] || [0, 0, 0], o = (y * mm.largura + x) * 4;
+        const k = this.corTile(mm.linhas[y][x], x, y) || [0, 0, 0], o = (y * mm.largura + x) * 4;
         img.data[o] = k[0]; img.data[o + 1] = k[1]; img.data[o + 2] = k[2]; img.data[o + 3] = 255;
       }
     }

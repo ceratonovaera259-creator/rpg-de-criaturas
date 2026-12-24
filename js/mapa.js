@@ -1528,7 +1528,9 @@ export class Mapa {
       }
     } else if (c === "h") { // casa de vila (2 tiles; o "j" do lado direito não desenha nada)
       const s = this.soloT[y][x];
-      spr = s === NE || this.neveT[y][x] ? this.sprites.casaNeve : s === AR ? this.sprites.casaAreia : this.sprites.casaMusgo;
+      spr = s === NE || this.neveT[y][x] ? this.sprites.casaNeve : s === AR ? this.sprites.casaAreia
+        : s === GR ? ((x + y) % 2 ? this.sprites.casaPalha : this.sprites.casaTelha) : s === CI ? this.sprites.casaBrasa : s === TR ? this.sprites.casaCachoeira
+        : s === PL ? this.sprites.casaTrovao : s === PE ? this.sprites.casaCristal : this.sprites.casaMusgo;
       const X = x * P + P - Math.floor(spr.width / 2), Y = y * P + P - spr.height;
       this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC);
       if (spr.fumaca) { // fumacinha saindo da chaminé

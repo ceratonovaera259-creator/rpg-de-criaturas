@@ -76,9 +76,12 @@ const bolsa = new BolsaDimensional({ D, api, som, desenharCriatura, tipoTag, aoM
 // ---------- Estado ----------
 function aplicarEstado(novo) {
   const longe = !estado || Math.abs(novo.jogador.x - mapa.pos.x) + Math.abs(novo.jogador.y - mapa.pos.y) > 1;
-  estado = novo;
   mapa.posicionar(novo.jogador.x, novo.jogador.y, longe);
   if (bolsa.aberta) bolsa.estado = novo;
+  receberEstado(novo);
+}
+function receberEstado(novo) { // tudo menos a posição (os passos na tela andam na frente do servidor)
+  estado = novo;
   moradores.estado = novo;
   const esc = D.missoes.escorpiao;
   mapa.ambiente.escorpiao = novo.missoes?.[esc.missao]?.estado === "ativa" ? esc : null;
@@ -125,7 +128,7 @@ function avisar(texto) {
   $("aviso").textContent = texto;
   $("aviso").classList.remove("oculto");
   clearTimeout(timerAviso);
-  timerAviso = setTimeout(() => $("aviso").classList.add("oculto"), 2500);
+  timerAviso = setTimeout(() => $("aviso").classList.add("oculto"), Math.max(2500, Math.min(9000, texto.length * 55))); // texto comprido fica mais tempo
 }
 
 // ---------- Movimento ----------
@@ -134,7 +137,7 @@ function avisar(texto) {
 // O servidor confere cada passo; se discordar, a posição dele vale.
 const pendentes = [];
 let enviando = false;
-const livre = (x, y) => { const t = D.mapa.terrenos[mapa.tile(x, y)]; return !!t && !t.bloqueia; };
+const livre = (x, y) => { const t = D.mapa.terrenos[mapa.tile(x, y)]; return !!t && !t.bloqueia && !moradores.em(x, y); }; // ninguém atravessa os moradores
 
 function direcaoTeclado() { // duas setas juntas (uma vertical e uma horizontal) = diagonal
   let v = 0, h = 0;
@@ -191,12 +194,11 @@ async function enviarPassos() {
   const lote = pendentes.splice(0, 24);
   try {
     const r = await api.mover(lote);
-    estado = r.estado;
+    receberEstado(r.estado);
     const j = r.estado.jogador;
     if (!pendentes.length && (j.x !== mapa.pos.x || j.y !== mapa.pos.y)) mapa.posicionar(j.x, j.y); // correção
-    atualizarHud();
     if (r.eventos.length) avisar(r.eventos.join(" "));
-    if (r.visita) chegarVisita(r.visita);
+    if (r.visita) visitaEsperando = r.visita; // chega quando o jogador estiver livre (ver quadro)
   } catch (e) {
     avisar(e.message);
     pendentes.length = 0;
@@ -214,7 +216,7 @@ async function sincronizar() { // espera o servidor alcançar o que já foi anda
 // Batalha: começa quando o jogador encosta numa criatura selvagem do mapa
 let fimBatalha = 0, batalhaAntes = false;
 mapa.ambiente.aoEncostar = (b) => {
-  if (ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto || !estado || estado.batalha) return false;
+  if (naCapa || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto || !estado || estado.batalha) return false;
   if (performance.now() - fimBatalha < 1500) return false; // um respiro depois de cada batalha
   if (!estado.time.some((c) => c.hp > 0)) return false;   // time sem forças: elas só passam
   iniciarEncontro(b);
@@ -275,13 +277,16 @@ function ligarModoToque() {
   ajustarEscala();
 }
 function ajustarEscala() { // o jogo (968×728) é encolhido ou ampliado para caber na tela
-  if (!modoToque) return;
   const escala = Math.min(innerWidth / 968, innerHeight / 728);
+  // no PC só encolhe, quando a janela é menor que o jogo (antes a parte de baixo ficava cortada)
+  $("jogo").style.zoom = !modoToque && escala < 1 ? escala.toFixed(3) : "";
+  if (!modoToque) return;
   document.documentElement.style.setProperty("--escala", escala.toFixed(3));
 }
 if (matchMedia("(pointer: coarse)").matches) ligarModoToque();
 addEventListener("touchstart", ligarModoToque, { passive: true });
 addEventListener("resize", ajustarEscala);
+ajustarEscala();
 addEventListener("orientationchange", () => setTimeout(ajustarEscala, 200));
 
 { // analógico de bolinha: segura e arrasta; 8 direções (inclui as diagonais)
@@ -330,6 +335,7 @@ $("bt-sobretudo").onclick = () => { if (!batalha.ativa) alternarSobretudo(); };
 $("bt-som").onclick = alternarSom;
 addEventListener("keydown", (e) => {
   som.iniciar(); // o navegador só libera o som depois de uma tecla ou clique
+  if (e.ctrlKey || e.altKey || e.metaKey) return; // Ctrl+C, Ctrl+F... são do navegador, não do jogo
   if ((e.key === "m" || e.key === "M") && !e.repeat) return alternarSom();
   if ((e.key === "c" || e.key === "C") && !e.repeat && !batalha.ativa) return alternarSobretudo();
   if (conversa) { // conversando: E/Enter/Espaço avançam, Esc fecha
@@ -518,18 +524,17 @@ function fecharDialogo() {
 }
 
 // alguém vem até o jogador (ex.: o Arqueólogo trazendo o antídoto)
+let visitaEsperando = null;
 function chegarVisita(v) {
-  pendentes.length = 0;
   const npc = D.missoes.npcs[v.npc], { x, y } = mapa.pos;
-  const lado = livre(x + 1, y) ? 1 : -1;
-  moradores.visitante = { npc: v.npc, visual: npc.visual, x: x + lado, y };
-  setTimeout(() => abrirDialogo(v), 350);
+  const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => livre(x + a, y + b)) || [1, 0];
+  moradores.visitante = { npc: v.npc, visual: npc.visual, x: x + dx, y: y + dy };
+  abrirDialogo(v);
 }
 
 // ---------- Beta 3.0: câmera ----------
 const fotografados = new WeakSet(); // a mesma criatura/bicho só conta uma vez
-const NOME_ALVO = { esquilo: "Esquilo", picapau: "Pica-pau", cobra: "Cobra", pinguim: "Pinguim", vulto: "Sombra dos Picos" };
-const nomeAlvo = (a) => NOME_ALVO[a] || D.criaturas[a]?.nome || (a.startsWith("fossil") ? "Fóssil gigante" : a);
+const nomeAlvo = (a) => (a.startsWith("fossil") ? "Fóssil gigante" : D.missoes.alvos[a] || D.criaturas[a]?.nome || "Algo misterioso");
 let tirando = false;
 async function tirarFoto() {
   if (!estado?.itens?.camera || tirando || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto) return;
@@ -580,6 +585,8 @@ function abrirDiario() {
   const todos = [...estado.time, ...estado.caixa];
   const linhaObj = (o, reg) => o.tipo === "foto"
     ? `📸 ${nomeAlvo(o.alvo)}: ${Math.min(o.qtd, reg.fotos?.[o.alvo] || 0)}/${o.qtd}`
+    : o.tipo === "derrotar" ? `⚔️ Derrotar ${D.criaturas[o.especie].nome}: ${Math.min(o.qtd, reg.derrotas?.[o.especie] || 0)}/${o.qtd}`
+    : o.tipo === "visitar" ? `🧭 ${o.lugar}: ${reg.visitas?.includes(o.lugar) ? "visitado ✓" : "ainda não visitado"}`
     : `🐾 ${D.criaturas[o.especie].nome}: ${Math.min(o.qtd, todos.filter((c) => c.especie === o.especie).length)}/${o.qtd}`;
   const ativas = [], feitas = [];
   for (const m of M.missoes) {
@@ -668,8 +675,26 @@ if (salvo) {
   mostrarEscolha();
 }
 
+// Capa (só no celular): o jogo já carregou, agora um toque começa
+let naCapa = document.documentElement.classList.contains("com-capa");
+if (naCapa) {
+  const capa = $("capa");
+  $("capa-toque").textContent = "▶ Toque para jogar";
+  capa.classList.add("pronta");
+  const comecar = () => {
+    if (!naCapa) return;
+    naCapa = false;
+    som.iniciar(); // o navegador só libera o som depois de um toque
+    capa.classList.add("saindo");
+    setTimeout(() => document.documentElement.classList.remove("com-capa"), 450);
+  };
+  capa.addEventListener("click", comecar);
+  addEventListener("keydown", (e) => { if (naCapa) { e.stopImmediatePropagation(); e.preventDefault(); comecar(); } }, true);
+}
+
 // Botão "voltar" do celular (o APK chama isto): fecha o que estiver aberto; devolve false se não tinha nada
 window.voltarDoCelular = () => {
+  if (naCapa) return false;
   if (!$("sair").classList.contains("oculto")) { $("sair").classList.add("oculto"); return true; }
   if (conversa) { fecharDialogo(); return true; }
   if (diarioAberto) { fecharDiario(); return true; }
@@ -706,9 +731,14 @@ let anterior = performance.now();
 function quadro(agora) {
   const dt = Math.max(0, Math.min(0.05, (agora - anterior) / 1000)); // o 1º quadro pode vir "antes" do relógio
   anterior = agora;
-  const semControle = !estado || batalha.ativa || bolsa.aberta || conversa || diarioAberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
+  const semControle = !estado || naCapa || batalha.ativa || bolsa.aberta || conversa || diarioAberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
   if (fp.ativa) fp.quadro(dt, agora / 1000, !semControle && !menuAberto && !ocupado && !estado?.batalha);
   else mapa.desenhar(dt, agora / 1000);
+  if (visitaEsperando && !semControle && !menuAberto && !ocupado && !enviando && !pendentes.length && !estado.batalha) {
+    const v = visitaEsperando;
+    visitaEsperando = null;
+    chegarVisita(v);
+  }
   som.abafar(batalha.ativa || menuAberto || bolsa.aberta);
   if (batalhaAntes && !batalha.ativa) fimBatalha = agora;
   batalhaAntes = batalha.ativa;

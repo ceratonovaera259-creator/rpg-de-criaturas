@@ -49,6 +49,49 @@ const VISUAIS = {
     linhas: { 0: "......KK......", 1: "....KKRRKK....", 2: "..KHHHHHHHHK..", 8: "...KLLLLLLK...", 9: "..KKLLCCCCKK.." },
   },
 };
+Object.assign(VISUAIS, {
+  fazendeira: { // chapéu de palha, trança ruiva e jardineira
+    cores: { T: "#e4c060", t: "#b88a34", H: "#b8562c", S: "#f1c9a5", C: "#4a7ab8", L: "#f0eee0", A: "#3a5a8a", P: "#3a5a8a", B: "#6a4a2c" },
+    linhas: { 0: "....KKKKKK....", 1: "...KTTTTTTK...", 2: "KKttttttttttKK", 3: "..KHSSSSSSHK..", 9: "..KHLCCCCLHK..", 10: ".KLHCLLLLCHLK.", 11: "KLKCCCCCCCCKLK", 12: "KLKCCCCCCCCKLK" },
+  },
+  menino: { // criança: mais baixinho, de boné
+    base: ["", "", "", "", "....KKKKKK....", "...KRRRRRRK...", "..KRRRRRRRRKK.", "..KSHSSSSHSK..", "..KSSKSSKSSK..", "..KSSSSSSSSK..", "...KSSMMSSK...", "...KCCCCCCK...",
+      "..KCCLLLLCCK..", "..KSCCCCCCSK..", "..KKCCCCCCKK..", "...KPPPPPPK...", "...KPPKKPPK...", "...KSSKKSSK...", "...KBBKKBBK...", "....KK..KK...."].map((l) => l || ".".repeat(14)),
+    cores: { R: "#d8402c", H: "#4a2e18", S: "#c68a5e", C: "#ffd23a", L: "#e88a1a", P: "#3a5a3a", B: "#e8e8f0" }, linhas: {}, olhos: 8,
+  },
+  ferreiro: { // careca, barba grande e avental de couro
+    cores: { H: "#d8a47a", S: "#d8a47a", G: "#4a2a1a", C: "#8a3a2a", L: "#5a3a22", A: "#3a2616", P: "#3a3036", B: "#1e1a1c" },
+    linhas: { 6: "..KGSSSSSSGK..", 7: "..KGGGMMGGGK..", 8: "...KGGGGGGK...", 10: ".KCCLLLLLLCCK.", 11: "KSKCLLLLLLCKSK", 12: "KSKCLLLLLLCKSK", 13: "KSKCLLLLLLCKSK" },
+  },
+  vulcanologa: { // capuz prateado contra o calor
+    cores: { F: "#c8ccd4", H: "#2a1a18", S: "#a8704a", C: "#c8ccd4", L: "#e8601e", A: "#8a8e98", P: "#9a9ea8", B: "#3a2a26" },
+    linhas: { 0: "...KKKKKKKK...", 1: "..KFFFFFFFFK..", 2: ".KFFFFFFFFFFK.", 3: ".KFHSSSSSSHFK.", 4: ".KFSSSSSSSSFK.", 5: ".KFSKSSSSKSFK.", 6: ".KFSSSSSSSSFK." },
+  },
+  pescador: { // chapéu de folha de palmeira e camisa aberta
+    cores: { T: "#5fa044", t: "#3a7a2c", H: "#2a1a10", S: "#a8704a", C: "#e8e4d4", L: "#a8704a", A: "#2a6a9a", P: "#2a6a9a", B: "#a8704a" },
+    linhas: { 0: "......KK......", 1: "....KKTTKK....", 2: "..KKTTTTTTKK..", 3: "KKttttttttttKK" },
+  },
+  botanica: { // cabelo preso com flor e óculos
+    cores: { H: "#1f1a24", F: "#ff5a8a", S: "#8a5a3c", C: "#3f8f34", L: "#d8e8a0", A: "#2a6a24", P: "#c8b080", B: "#5a3a1a", G: "#e8d070", g: "#e8f8ff" },
+    linhas: { 0: ".....KKKK.....", 1: "...KKHHHHKK...", 2: "..KFFHHHHHHK..", 3: "..KFFSSSSSHK..", 4: "..KSGGGGGGSK..", 5: "..KSgKggKgSK.." },
+  },
+  inventora: { // óculos de solda na testa e jaleco amarelo
+    cores: { H: "#8a5ac8", S: "#f1c9a5", C: "#e8b82a", L: "#3a3a4a", A: "#3a3a4a", P: "#4a4a5e", B: "#1e1e28", G: "#2a2a30", g: "#7af0ff" },
+    linhas: { 2: "..KGggGGggGK..", 3: "..KHGGSSGGHK..", 7: "..KHSSMMSSHK.." },
+  },
+  vigia: { // capa de chuva azul-escura com capuz
+    cores: { F: "#2a4a78", H: "#c8c8d0", S: "#d8a47a", C: "#2a4a78", L: "#ffe85a", A: "#1c3252", P: "#2a2a38", B: "#1a1a22" },
+    linhas: { 0: "....KKKKKK....", 1: "...KFFFFFFK...", 2: "..KFFFFFFFFK..", 3: "..KFSSSSSSFK..", 4: "..KFSSSSSSFK..", 5: "..KFSKSSKSFK..", 6: "..KFSSSSSSFK..", 7: "..KFHHHHHHFK.." },
+  },
+  minerador: { // capacete com lanterna
+    cores: { T: "#e8a82a", t: "#b87a1a", l: "#fff6c8", H: "#5a3a22", S: "#e8b896", C: "#7a6a5a", L: "#4a4038", A: "#3a2a1a", P: "#4a5a7a", B: "#2a2420" },
+    linhas: { 1: "...KTTllTTK...", 2: "..KTTTllTTTK..", 3: "..KttttttttK..", 7: "...KHHMMHHK..." },
+  },
+  geologa: { // cabelo curto prateado e colete roxo
+    cores: { H: "#c8c4d8", S: "#c68a5e", C: "#7a5aa8", L: "#e8e4f4", A: "#4a3a6a", P: "#6a6258", B: "#4a3a2a" },
+    linhas: { 3: "..KHHSSSSHHK..", 4: "..KHSSSSSSSK.." },
+  },
+});
 const PALETA_FIXA = { K: "#1f1a24", M: "#a04a4a", ".": null };
 
 const cacheSpr = new Map();
@@ -57,8 +100,8 @@ function sprite(visual, piscando) {
   const chave = visual + piscando;
   if (cacheSpr.has(chave)) return cacheSpr.get(chave);
   const v = VISUAIS[visual] || VISUAIS.morador;
-  let linhas = troca(BASE, v.linhas);
-  if (piscando) linhas = linhas.map((l, i) => (i === 5 ? l.replace(/(?<=[SGg])K(?=[SGg])/g, (m) => "S") : l));
+  let linhas = troca(v.base || BASE, v.linhas);
+  if (piscando) linhas = linhas.map((l, i) => (i === (v.olhos || 5) ? l.replace(/(?<=[SGg])K(?=[SGg])/g, (m) => "S") : l));
   const c = document.createElement("canvas");
   c.width = 14; c.height = 20;
   const g = c.getContext("2d");
@@ -109,10 +152,13 @@ export class Moradores {
   }
   pronta(m, reg) {
     const todos = [...this.estado.time, ...this.estado.caixa];
-    return m.objetivos.every((o) => o.tipo === "foto"
-      ? (reg.fotos?.[o.alvo] || 0) >= o.qtd
+    return m.objetivos.every((o) => o.tipo === "foto" ? (reg.fotos?.[o.alvo] || 0) >= o.qtd
+      : o.tipo === "derrotar" ? (reg.derrotas?.[o.especie] || 0) >= o.qtd
+      : o.tipo === "visitar" ? !!reg.visitas?.includes(o.lugar)
       : todos.filter((c) => c.especie === o.especie).length >= o.qtd);
   }
+
+  em(x, y) { return Object.values(this.npcs).some((n) => n.x === x && n.y === y); }
 
   // morador a até 1 tile do jogador (para o botão de conversar)
   perto(pos) {

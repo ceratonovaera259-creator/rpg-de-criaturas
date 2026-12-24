@@ -38,6 +38,8 @@ const ESTILOS = {
   casaNeve: { px: [3, 27], py: [14, 29], telhado: [3, 14, 1, 28], chamine: true },
   casaMusgo: { px: [4, 26], py: [15, 29], telhado: [2, 15, 2, 27] },
   casaAreia: { px: [3, 27], py: [9, 27], plano: true },
+  // vilas novas (Beta 3.0 Parte 2): o mesmo molde da casaMusgo
+  ...Object.fromEntries(["casaPalha", "casaTelha", "casaBrasa", "casaCachoeira", "casaTrovao", "casaCristal"].map((n) => [n, { px: [4, 26], py: [15, 29], telhado: [2, 15, 2, 27], liso: n === "casaPalha" || n === "casaTelha" }])),
 };
 const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const CODIGO = { "^": 1, h: 2, j: 3, X: 4, W: 5, H: 8, R: 6, U: 6, i: 6, d: 7 };
@@ -170,9 +172,12 @@ export class Relevo {
     for (let sy = 1; sy < AS - 1; sy++) for (let sx = 1; sx < LS - 1; sx++) {
       const i = sy * LS + sx;
       if (dist[i]) continue;
-      let k = 0;
-      for (let d = 1; d <= 2; d++) if (dist[i + d] || dist[i - d] || dist[i + d * LS] || dist[i - d * LS]) { k = d === 1 ? 0.45 : 0.25; break; }
-      if (k) s0[i] = Math.max(s0[i], k);
+      let perto = 9; // distância até a rocha: a sombra some redondinha, sem formar um quadrado
+      for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+        const q = a * a + b * b;
+        if (q < perto && dist[i + a + b * LS]) perto = q;
+      }
+      if (perto < 7) s0[i] = Math.max(s0[i], 0.34 * (1 - Math.sqrt(perto) / 2.7));
     }
     // borra um pouquinho para a borda ficar macia
     const sombra = (this.sombra = new Uint8Array(LS * AS));
@@ -515,7 +520,7 @@ export class Relevo {
       else u = px0 + ((dO === perto ? CASA.y1 - ly : ly - CASA.y0) / (CASA.y1 - CASA.y0)) * largP * 0.36;
       let zz = z;
       if (zz > PAREDE) zz = ((zz - PAREDE) % (PAREDE * 0.6)) + PAREDE * 0.2; // a ponta do telhado continua a parede
-      const v = py1 - 1 - (zz / PAREDE) * (altP - 1);
+      const v = e.liso && z > PAREDE ? 25 + (Math.floor((z - PAREDE) * 7) % 3) : py1 - 1 - (zz / PAREDE) * (altP - 1); // liso: só tábuas na ponta (sem repetir janela e flores)
       const o = this.texel(tex, u, v) ?? this.texel(tex, px0 + 1, py1 - 3);
       const k = dS === perto ? 1 : dN === perto ? 0.68 : dO === perto ? 1.08 : 0.8;
       const r = tex.d[o], g = tex.d[o + 1], b = tex.d[o + 2];

@@ -270,3 +270,26 @@ html.toque #diario-fechar { font-size: 20px; padding: 12px 40px; }
 /* Beta 4.0: a linha de dicas do topo não quebra (corta com "..." se faltar espaço) */
 #hud { gap: 12px; }
 #hud .dica { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* a dica comprida pode encolher, mas o ícone do som sempre aparece */
+#hud-som { flex: none; font-size: 12px; }
+#hud .dica { flex: 1; text-align: right; }
+#bolsa-lista .dica { max-width: 460px; }
+
+/* ---------- Capa do jogo (celular): ferramentas/gerar_capa.py desenha a imagem ---------- */
+#capa { display: none; }
+html.com-capa #capa { display: block; position: fixed; inset: 0; z-index: 50; background: #100b22; cursor: pointer; transition: opacity .45s; }
+html.com-capa #capa.saindo { opacity: 0; pointer-events: none; }
+/* a cena importante ocupa 950 dos 1120 px da imagem: ela sempre cabe inteira, e só a floresta dos lados é cortada */
+html.com-capa #capa { overflow: hidden; }
+#capa img {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: min(100vh, 100vw * 480 / 950);
+  width: auto; max-width: none; pointer-events: none;
+}
+#capa-toque {
+  position: absolute; left: 50%; bottom: max(1.2%, env(safe-area-inset-bottom)); transform: translateX(-50%); white-space: nowrap;
+  padding: .2em .9em; font-size: clamp(13px, 3.8vh, 28px); font-weight: bold; letter-spacing: 1px; color: #fff3c4;
+  background: rgba(18, 10, 36, .78); border: 2px solid #ffcf5c; border-radius: 8px; text-shadow: 2px 2px 0 #000;
+}
+#capa.pronta #capa-toque { animation: capa-pisca 1.5s ease-in-out infinite; }
+@keyframes capa-pisca { 50% { opacity: .45; } }
