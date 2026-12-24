@@ -219,24 +219,6 @@ html.toque #polaroide small { font-size: 13px; }
 #hud-som { flex: none; font-size: 12px; }
 #hud .dica { flex: 1; text-align: right; }
 
-/* ---------- Capa do jogo (celular): ferramentas/gerar_capa.py desenha a imagem ---------- */
-#capa { display: none; }
-html.com-capa #capa { display: block; position: fixed; inset: 0; z-index: 50; background: #100b22; cursor: pointer; transition: opacity .45s; }
-html.com-capa #capa.saindo { opacity: 0; pointer-events: none; }
-/* a cena importante ocupa 950 dos 1120 px da imagem: ela sempre cabe inteira, e só a floresta dos lados é cortada */
-html.com-capa #capa { overflow: hidden; }
-#capa img {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: min(100vh, 100vw * 480 / 950);
-  width: auto; max-width: none; pointer-events: none;
-}
-#capa-toque {
-  position: absolute; left: 50%; bottom: max(1.2%, env(safe-area-inset-bottom)); transform: translateX(-50%); white-space: nowrap;
-  padding: .2em .9em; font-size: clamp(13px, 3.8vh, 28px); font-weight: bold; letter-spacing: 1px; color: #fff3c4;
-  background: rgba(18, 10, 36, .78); border: 2px solid #ffcf5c; border-radius: 8px; text-shadow: 2px 2px 0 #000;
-}
-#capa.pronta #capa-toque { animation: capa-pisca 1.5s ease-in-out infinite; }
-@keyframes capa-pisca { 50% { opacity: .45; } }
-
 /* ---------- Peças comuns dos menus ---------- */
 .bt-fechar, #diario-fechar {
   align-self: center; padding: 8px 26px; font: inherit; font-size: 16px; font-weight: bold; cursor: pointer; flex: none;
@@ -459,7 +441,7 @@ html.toque #pagina-nova { font-size: 21px; }
 @keyframes pagina-nova { 0% { opacity: 0; transform: translateY(-22px) rotate(-3deg); } 8%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #folha-virando, .cartao-bolsa { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
 
-/* ---------- Tela inicial do PC (js/inicio.js); a cena tem 960 × 540 unidades e cobre a janela toda ---------- */
+/* ---------- Tela inicial (js/inicio.js); a cena tem 960 × 540 unidades e cobre a janela toda ---------- */
 #inicio { display: none; }
 html.com-inicio { overflow: hidden; }
 html.com-inicio #inicio {
@@ -537,3 +519,23 @@ html.com-inicio #inicio {
 .teclas dd, #creditos-lista dd { margin: 0; }
 #creditos-lista { margin: 0; } #creditos-lista dt { color: #b9a8e0; font-size: 15px; } #creditos-lista dd { font-size: 20px; font-weight: 700; margin-bottom: 14px; }
 @media (max-width: 700px) { .duas { grid-template-columns: 1fr; } }
+
+/* a tela inicial no celular: menu compacto, dedo em vez de mouse */
+html.toque dl.so-toque { display: grid; }
+html.toque #inicio-lado { left: max(22px, env(safe-area-inset-left)); top: 4vh; width: min(37vw, 78vh); gap: 4.5vh; }
+html.toque #inicio-menu { gap: 3.2vh; }
+html.toque #inicio-menu button { font-size: clamp(14px, 4.7vh, 30px); min-height: 40px; }
+html.toque #inicio-menu button.principal { font-size: clamp(18px, 6.4vh, 42px); }
+html.toque #inicio-cena { top: calc((100vh - var(--larg) * .5625) * .35); }
+html.toque #inicio-rodape { left: max(22px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
+html.toque .cartaz .painel-voltar { order: -1; position: sticky; top: 0; z-index: 1; align-self: flex-end; margin-bottom: -52px; padding-block: .35em .4em; } /* no canto de cima, sempre à vista */
+html.toque #inicio-redes a { min-height: 40px; box-sizing: border-box; }
+html.toque .cartaz { padding: 14px 22px 18px; gap: 11px; }
+html.toque .cartaz h2 { font-size: 25px; }
+html.toque .volume input { height: 16px; } html.toque .volume input::-webkit-slider-thumb { width: 30px; height: 30px; }
+@media (orientation: portrait) {
+  html.toque #inicio-lado { left: 50%; translate: -50%; top: auto; bottom: 7vh; width: min(82vw, 460px); gap: 3vh; }
+  html.toque #inicio-menu { gap: 2vh; }
+  html.toque #inicio-menu button { font-size: 18px; width: 100%; } html.toque #inicio-menu button.principal { font-size: 24px; }
+  html.toque.com-inicio #vire-celular { z-index: 55; opacity: 1; color: #fff6e0; text-shadow: 0 2px 0 #150a22; }
+}

@@ -1,5 +1,5 @@
-// Tela inicial do PC: a capa em camadas que se mexem, o menu, as configurações, os créditos e a tela "gerando o mundo".
-// No meio do jogo, Esc abre o menu de pausa, com as mesmas configurações.
+// Tela inicial (PC e celular): a capa em camadas que se mexem, o menu, as configurações, os créditos e a tela "gerando o mundo".
+// No PC, Esc no meio do jogo abre o menu de pausa, com as mesmas configurações.
 // As imagens (img/pc-*.webp) são feitas por ferramentas/gerar_capa.py.
 import { CREDITOS, REDES } from "./creditos.js";
 
@@ -7,7 +7,16 @@ const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
 const QUADROS = 12, COLUNAS = 4, LH = 880, AH = 1024; // folha de quadros do Yanjiro (igual a capa_pc.js)
 const CAMADAS = [["pc-fundo", 5], ["pc-dragao", 11], ["pc-frente", 16], ["heroi", 16], ["pc-parceiros", 21]]; // [imagem, quanto desliza com o mouse]
-const DICAS = [
+const TOQUE = document.documentElement.classList.contains("toque"); // celular ou tablet (posta pelo index.html)
+const DICAS = TOQUE ? [
+  "Toque no botão E perto de um morador para conversar e pegar missões.",
+  "Toque no botão da câmera para tirar uma foto do que está na tela.",
+  "Toque no J para abrir o diário. Lá você também pode escrever suas anotações.",
+  "Toque no B para abrir a Bolsa Dimensional.",
+  "Toque no C para o Yanjiro vestir ou tirar o sobretudo.",
+  "Toque no T e escolha uma criatura para ver tudo sobre ela.",
+  "Fique parado um pouco e observe o que o Yanjiro faz.",
+] : [
   "Aperte E perto de um morador para conversar e pegar missões.",
   "Aperte F para tirar uma foto. Ela fica guardada na sua pasta de fotos.",
   "Aperte J para abrir o diário. Lá você também pode escrever suas anotações.",
@@ -48,6 +57,7 @@ export class Inicio {
   // Mostra a capa e só termina quando o jogador escolhe "Começar jogo"
   async esperarComecar() {
     this.naCapa = true;
+    window.voltarDoCelular = () => this.voltar(); // o jogo ainda não carregou: por enquanto o voltar só fecha os painéis (depois o main.js assume)
     const cena = $("inicio-cena");
     this.camadas = CAMADAS.map(([n, quanto]) => {
       let el;
@@ -63,7 +73,7 @@ export class Inicio {
     this.rodape();
     this.mouse = { x: 0, y: 0, vx: 0, vy: 0 };
     const mover = (e) => { this.mouse.x = (e.clientX / innerWidth) * 2 - 1; this.mouse.y = (e.clientY / innerHeight) * 2 - 1; };
-    addEventListener("pointermove", mover);
+    if (!TOQUE) addEventListener("pointermove", mover); // no celular a cena passeia sozinha
     $("inicio-opcoes").onclick = () => this.abrirPainel("opcoes");
     $("inicio-creditos").onclick = () => this.abrirPainel("creditos");
     await Promise.allSettled([this.folha, ...this.camadas.map((c) => c.el).filter((e) => e.decode)].map((i) => i.decode())); // aparece tudo junto
@@ -104,6 +114,7 @@ export class Inicio {
     if (this.parado) { if (!this.quieta) { this.quieta = true; this.ar.clearRect(0, 0, 960, 540); for (const c of this.camadas) c.el.style.transform = ""; } return; }
     this.quieta = false;
     const t = agora / 1000, m = this.mouse;
+    if (TOQUE) { m.x = Math.sin(t * 0.32) * 0.8; m.y = Math.sin(t * 0.47) * 0.6; }
     m.vx += (m.x - m.vx) * 0.05; m.vy += (m.y - m.vy) * 0.05;
     const e = $("inicio-cena").clientWidth / 960;
     for (const c of this.camadas) {
@@ -157,6 +168,7 @@ export class Inicio {
     }
     $("op-som").onclick = () => { som.iniciar(); som.alternarMudo(); this.atualizar(); this.aoMudarSom?.(); };
     $("op-cheia").onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch {} this.atualizar(); };
+    if (window.AppAndroid || !document.documentElement.requestFullscreen) $("op-cheia").classList.add("oculto"); // o app já é em tela cheia
     addEventListener("fullscreenchange", () => this.atualizar());
     $("op-capa").onclick = () => { this.parado = !this.parado; localStorage.setItem("rpg-capa-parada", this.parado ? "1" : "0"); this.atualizar(); };
     $("creditos-lista").replaceChildren(...CREDITOS.flatMap(([o, quem]) => [Object.assign(document.createElement("dt"), { textContent: o }), Object.assign(document.createElement("dd"), { textContent: quem })]));
@@ -176,6 +188,12 @@ export class Inicio {
     this.atualizar();
     $(nome).classList.remove("oculto");
     $(nome).querySelector("input, .painel-voltar").focus({ preventScroll: true });
+  }
+  // botão voltar do celular: devolve true se tinha algo do menu para fechar
+  voltar() {
+    if (this.painel) { this.fecharPainel(); return true; }
+    if (this.pausado) { this.continuar(); return true; }
+    return false;
   }
   fecharPainel() {
     $(this.painel).classList.add("oculto");

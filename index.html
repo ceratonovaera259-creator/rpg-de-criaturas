@@ -18,12 +18,7 @@
   </script>
 </head>
 <body>
-  <!-- Capa do jogo (só no celular): aparece enquanto o jogo carrega; um toque começa a jogar -->
-  <div id="capa">
-    <img src="img/capa.webp" alt="RPG de Criaturas" draggable="false">
-    <span id="capa-toque">Carregando...</span>
-  </div>
-  <!-- Tela inicial do PC (js/inicio.js): a capa em camadas, o menu e a geração do mundo -->
+  <!-- Tela inicial, no PC e no celular (js/inicio.js): a capa em camadas, o menu e a geração do mundo -->
   <div id="inicio">
     <div id="inicio-cena"></div>
     <div id="inicio-lado">
@@ -43,10 +38,11 @@
     </div>
   </div>
   <script>
-    { // celular e tablet: a capa de toque; PC: a tela inicial com menu (os testes, com ?teste, pulam direto pro jogo)
+    { // a tela inicial com menu (os testes, com ?teste, pulam direto pro jogo); no celular e tablet ela tem o próprio arranjo
       const toque = matchMedia("(pointer: coarse)").matches || (window.RPG_LOCAL && /Android|iPhone|iPad/.test(navigator.userAgent));
       const pula = location.search.includes("teste") && !location.search.includes("capa");
-      if (toque) document.documentElement.classList.add("com-capa"); else if (!pula) document.documentElement.classList.add("com-inicio");
+      if (toque) document.documentElement.classList.add("toque");
+      if (!pula) document.documentElement.classList.add("com-inicio");
     }
   </script>
   <div id="jogo">
@@ -221,9 +217,13 @@
       </section>
       <section>
         <h3>Controles</h3>
-        <dl class="teclas">
+        <dl class="teclas so-teclado">
           <dt>W A S D</dt><dd>andar (ou setas)</dd><dt>E</dt><dd>falar com moradores</dd><dt>F</dt><dd>tirar foto</dd><dt>J</dt><dd>diário</dd>
           <dt>T</dt><dd>time</dd><dt>B</dt><dd>Bolsa Dimensional</dd><dt>C</dt><dd>sobretudo</dd><dt>V</dt><dd>primeira pessoa</dd><dt>M</dt><dd>ligar ou desligar o som</dd><dt>Esc</dt><dd>fechar ou pausar</dd>
+        </dl>
+        <dl class="teclas so-toque">
+          <dt>Bolinha</dt><dd>segure e arraste para andar</dd><dt>E</dt><dd>falar com moradores</dd><dt>📷</dt><dd>tirar foto</dd><dt>J</dt><dd>diário</dd>
+          <dt>T</dt><dd>time</dd><dt>B</dt><dd>Bolsa Dimensional</dd><dt>C</dt><dd>sobretudo</dd><dt>M</dt><dd>ligar ou desligar o som</dd><dt>Voltar</dt><dd>fecha o que estiver aberto</dd>
         </dl>
       </section>
     </div>

@@ -17,7 +17,7 @@ import { Inicio } from "./inicio.js";
 const $ = (id) => document.getElementById(id);
 const som = new Som();
 const inicio = new Inicio(som);
-if (document.documentElement.classList.contains("com-inicio")) await inicio.esperarComecar(); // PC: capa e menu primeiro
+if (document.documentElement.classList.contains("com-inicio")) await inicio.esperarComecar(); // capa e menu primeiro
 { // o mundo é grande: avisa enquanto o chão é pintado
   const c = $("tela").getContext("2d");
   c.fillStyle = "#1e1a2b"; c.fillRect(0, 0, 960, 720);
@@ -228,7 +228,7 @@ async function sincronizar() { // espera o servidor alcançar o que já foi anda
 // Batalha: começa quando o jogador encosta numa criatura selvagem do mapa
 let fimBatalha = 0, batalhaAntes = false;
 mapa.ambiente.aoEncostar = (b) => {
-  if (naCapa || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto || !estado || estado.batalha) return false;
+  if (inicio.naCapa || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto || !estado || estado.batalha) return false;
   if (performance.now() - fimBatalha < 1500) return false; // um respiro depois de cada batalha
   if (!estado.time.some((c) => c.hp > 0)) return false;   // time sem forças: elas só passam
   iniciarEncontro(b);
@@ -657,26 +657,10 @@ if (salvo) {
   mostrarEscolha();
 }
 
-// Capa (só no celular): o jogo já carregou, agora um toque começa
-let naCapa = document.documentElement.classList.contains("com-capa");
-if (naCapa) {
-  const capa = $("capa");
-  $("capa-toque").textContent = "▶ Toque para jogar";
-  capa.classList.add("pronta");
-  const comecar = () => {
-    if (!naCapa) return;
-    naCapa = false;
-    som.iniciar(); // o navegador só libera o som depois de um toque
-    capa.classList.add("saindo");
-    setTimeout(() => document.documentElement.classList.remove("com-capa"), 450);
-  };
-  capa.addEventListener("click", comecar);
-  addEventListener("keydown", (e) => { if (naCapa) { e.stopImmediatePropagation(); e.preventDefault(); comecar(); } }, true);
-}
-
 // Botão "voltar" do celular (o APK chama isto): fecha o que estiver aberto; devolve false se não tinha nada
 window.voltarDoCelular = () => {
-  if (naCapa) return false;
+  if (inicio.voltar()) return true;
+  if (inicio.naCapa) return false;
   if (!$("sair").classList.contains("oculto")) { $("sair").classList.add("oculto"); return true; }
   if (conversa) { fecharDialogo(); return true; }
   if (diario.editando) { diario.fecharEditor(); return true; }
@@ -715,7 +699,7 @@ let anterior = performance.now();
 function quadro(agora) {
   const dt = Math.max(0, Math.min(0.05, (agora - anterior) / 1000)); // o 1º quadro pode vir "antes" do relógio
   anterior = agora;
-  const semControle = !estado || naCapa || inicio.naCapa || inicio.aberto || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
+  const semControle = !estado || inicio.naCapa || inicio.aberto || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
   mapa.ocupado = () => semControle || menuAberto || ocupado; // com algo aberto, o Yanjiro não começa animação
   if (fp.ativa) fp.quadro(dt, agora / 1000, !semControle && !menuAberto && !ocupado && !estado?.batalha);
   else mapa.desenhar(dt, agora / 1000);
@@ -735,4 +719,4 @@ function quadro(agora) {
   requestAnimationFrame(quadro);
 }
 requestAnimationFrame(quadro);
-await inicio.abrirJogo(); // PC: a tela de geração dá lugar ao jogo
+await inicio.abrirJogo(); // a tela de geração dá lugar ao jogo
