@@ -42,7 +42,7 @@
     </div>
     <div id="faixa-regiao" class="oculto"></div>
     <div id="flash" class="oculto"></div>
-    <div id="polaroide" class="oculto"><canvas width="160" height="120"></canvas><span></span></div>
+    <div id="polaroide" class="oculto"><canvas width="960" height="720"></canvas><span></span><small></small></div>
 
     <!-- Beta 3.0: conversa com os moradores -->
     <div id="dialogo" class="oculto">
@@ -55,16 +55,24 @@
       </div>
     </div>
 
-    <!-- Beta 3.0: diário (missões e itens) -->
-    <div id="diario" class="tela-cheia oculto">
-      <h2>📜 Diário do Yanjiro</h2>
-      <div id="diario-yanjiro"></div>
-      <div class="diario-colunas">
-        <div><h3>Missões</h3><div id="diario-missoes"></div></div>
-        <div><h3>Itens</h3><div id="diario-itens"></div></div>
+    <!-- Diário: um livro com quatro partes (js/diario.js preenche as folhas) -->
+    <div id="diario" class="oculto">
+      <div class="livro">
+        <div class="abas-livro">
+          <button type="button" class="aba" data-aba="missoes">Missões</button>
+          <button type="button" class="aba" data-aba="itens">Itens</button>
+          <button type="button" class="aba" data-aba="yanjiro">Yanjiro</button>
+          <button type="button" class="aba" data-aba="notas">Anotações</button>
+        </div>
+        <div class="folhas">
+          <div id="folha-esq" class="folha esq"></div>
+          <div id="folha-dir" class="folha dir"></div>
+          <div id="folha-virando" class="oculto" aria-hidden="true"><div class="folha dir"></div><div class="folha esq"></div></div>
+        </div>
       </div>
       <button id="diario-fechar" type="button">Fechar diário <small class="so-teclado">(J ou Esc)</small></button>
     </div>
+    <div id="pagina-nova" class="oculto">✒️ Página nova no diário</div>
     <div id="aviso" class="oculto"></div>
 
     <!-- Escolha da criatura inicial -->
@@ -143,8 +151,33 @@
     <!-- Menu do time -->
     <div id="menu-time" class="tela-cheia oculto">
       <h2>Seu time</h2>
+      <p class="dica" id="time-dica">Escolha uma criatura para ver tudo sobre ela.</p>
       <div id="lista-time"></div>
-      <p class="dica"><span class="so-teclado">T ou Esc para fechar</span><span class="so-toque">Toque em T para fechar</span></p>
+      <p id="time-bolsa"></p>
+      <button id="time-fechar" class="bt-fechar" type="button">Fechar <small class="so-teclado">(T ou Esc)</small></button>
+    </div>
+
+    <!-- Ficha da criatura (js/ficha.js) -->
+    <div id="ficha" class="tela-cheia oculto">
+      <div class="ficha-lado">
+        <div class="palco"><canvas id="ficha-palco" width="340" height="330"></canvas>
+          <button id="ficha-antes" type="button" aria-label="Criatura anterior">‹</button><button id="ficha-depois" type="button" aria-label="Próxima criatura">›</button></div>
+        <h2 id="ficha-nome"></h2>
+        <div id="ficha-nivel"></div>
+        <div id="ficha-barras"></div>
+        <button id="ficha-lider" type="button">Liderar o time</button>
+        <button id="ficha-fechar" class="bt-fechar" type="button">Voltar <small class="so-teclado">(Esc)</small></button>
+      </div>
+      <div id="ficha-info"></div>
+    </div>
+  </div>
+
+  <!-- Escrever uma anotação (fica fora do jogo para o teclado do celular não cobrir) -->
+  <div id="nota-editor" class="oculto">
+    <div class="papel">
+      <input id="nota-titulo" maxlength="60" placeholder="Título" autocomplete="off">
+      <textarea id="nota-texto" maxlength="3000" placeholder="Escreva o que quiser..."></textarea>
+      <div class="pe"><button id="nota-cancelar" type="button" class="bt-papel">Cancelar</button><button id="nota-guardar" type="button" class="bt-papel principal">Guardar</button></div>
     </div>
   </div>
 

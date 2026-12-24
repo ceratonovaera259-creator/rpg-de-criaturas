@@ -8,6 +8,10 @@ import { Som } from "./som.js";
 import { BolsaDimensional } from "./bolsa.js";
 import { Moradores, desenharRetrato } from "./moradores.js";
 import { PrimeiraPessoa } from "./primeira.js";
+import { Diario } from "./diario.js";
+import { FichaCriatura } from "./ficha.js";
+import { guardarFoto } from "./fotos.js";
+import { spriteCriatura } from "./sprites.js";
 
 const $ = (id) => document.getElementById(id);
 { // o mundo é grande: avisa enquanto o chão é pintado
@@ -86,6 +90,7 @@ function receberEstado(novo) { // tudo menos a posição (os passos na tela anda
   const esc = D.missoes.escorpiao;
   mapa.ambiente.escorpiao = novo.missoes?.[esc.missao]?.estado === "ativa" ? esc : null;
   atualizarHud();
+  vigiarPaginas();
 }
 
 const terrenoAqui = () => D.mapa.terrenos[mapa.tile(mapa.pos.x, mapa.pos.y)]?.nome || estado?.terreno;
@@ -170,7 +175,7 @@ function tentarPasso() {
   const agora = performance.now();
   if (dir !== dirAntes) { dirAntes = dir; dirDesde = agora; }
   if (fp.ativa) return; // na primeira pessoa quem anda é o primeira.js
-  if (!dir || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto || !estado) return;
+  if (!dir || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto || !estado) return;
   const falta = Math.hypot(mapa.vis.x - mapa.pos.x, mapa.vis.y - mapa.pos.y);
   if (falta > QUASE_CHEGANDO) return; // termina o passo atual
   const [vx, vy] = VETOR[dir];
@@ -216,7 +221,7 @@ async function sincronizar() { // espera o servidor alcançar o que já foi anda
 // Batalha: começa quando o jogador encosta numa criatura selvagem do mapa
 let fimBatalha = 0, batalhaAntes = false;
 mapa.ambiente.aoEncostar = (b) => {
-  if (naCapa || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto || !estado || estado.batalha) return false;
+  if (naCapa || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto || !estado || estado.batalha) return false;
   if (performance.now() - fimBatalha < 1500) return false; // um respiro depois de cada batalha
   if (!estado.time.some((c) => c.hp > 0)) return false;   // time sem forças: elas só passam
   iniciarEncontro(b);
@@ -254,7 +259,7 @@ function alternarSobretudo() {
   avisar(mapa.sobretudo ? `Yanjiro vestiu o sobretudo (${tecla("C")} para tirar)` : `Yanjiro tirou o sobretudo (${tecla("C")} para vestir)`);
 }
 function alternarBolsa() {
-  if (!estado || batalha.ativa || menuAberto || conversa || diarioAberto || estado.batalha) return;
+  if (!estado || batalha.ativa || menuAberto || conversa || diario.aberto || estado.batalha) return;
   if (bolsa.aberta) return bolsa.fechar();
   pararDirecoes();
   som.iniciar();
@@ -262,7 +267,7 @@ function alternarBolsa() {
   bolsa.abrir(estado);
 }
 function alternarTime() {
-  if (!estado || batalha.ativa || bolsa.aberta || conversa || diarioAberto) return;
+  if (!estado || batalha.ativa || bolsa.aberta || conversa || diario.aberto) return;
   menuAberto ? fecharTime() : abrirTime();
 }
 
@@ -324,7 +329,6 @@ $("bt-foto").onclick = () => { som.iniciar(); tirarFoto(); };
 $("bt-diario").onclick = () => { som.iniciar(); alternarDiario(); };
 $("bt-visao").onclick = () => { som.iniciar(); alternarVisao(); };
 fp.aoTocar = () => falar(); // tocar na tela mirando em alguém = botão E
-$("diario-fechar").onclick = fecharDiario;
 $("bt-bolsa").onclick = alternarBolsa;
 // Sair do jogo: só existe no app do celular (o APK põe window.AppAndroid); no navegador é só fechar a aba
 if (window.AppAndroid?.sair) $("bt-sair").classList.remove("oculto");
@@ -336,6 +340,12 @@ $("bt-som").onclick = alternarSom;
 addEventListener("keydown", (e) => {
   som.iniciar(); // o navegador só libera o som depois de uma tecla ou clique
   if (e.ctrlKey || e.altKey || e.metaKey) return; // Ctrl+C, Ctrl+F... são do navegador, não do jogo
+  if (diario.editando) return e.key === "Escape" ? diario.fecharEditor() : undefined; // escrevendo uma anotação
+  if (diario.aberto && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); return e.repeat ? undefined : diario.vizinha(e.key === "ArrowLeft" ? -1 : 1); }
+  if (ficha.aberta) {
+    if (e.key === "Escape") return ficha.fechar();
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); return ficha.mudar(e.key === "ArrowLeft" ? -1 : 1); }
+  }
   if ((e.key === "m" || e.key === "M") && !e.repeat) return alternarSom();
   if ((e.key === "c" || e.key === "C") && !e.repeat && !batalha.ativa) return alternarSobretudo();
   if (conversa) { // conversando: E/Enter/Espaço avançam, Esc fecha
@@ -346,8 +356,8 @@ addEventListener("keydown", (e) => {
   if ((e.key === "e" || e.key === "E") && !e.repeat) return falar();
   if ((e.key === "f" || e.key === "F") && !e.repeat) return tirarFoto();
   if ((e.key === "j" || e.key === "J") && !e.repeat) return alternarDiario();
-  if ((e.key === "v" || e.key === "V") && !e.repeat && !menuAberto && !bolsa.aberta && !diarioAberto) return alternarVisao();
-  if (e.key === "Escape" && diarioAberto) return fecharDiario();
+  if ((e.key === "v" || e.key === "V") && !e.repeat && !menuAberto && !bolsa.aberta && !diario.aberto) return alternarVisao();
+  if (e.key === "Escape" && diario.aberto) return diario.fechar();
   const dir = TECLAS[e.key];
   if (dir) {
     e.preventDefault();
@@ -369,61 +379,60 @@ addEventListener("keyup", (e) => {
 addEventListener("blur", pararDirecoes);
 
 // ---------- Menu do time ----------
-function textoEvolucoes(especie) {
-  const evos = D.criaturas[especie].evolucoes || [];
-  return evos.map((e) => `→ ${D.criaturas[e.para].nome} (nv ${e.nivel}${e.terreno ? ` no ${e.terreno}` : ""})`).join("<br>");
-}
-
+const ficha = new FichaCriatura({ D, som, tipoTag, aoLiderar: async (i) => {
+  try {
+    const r = await api.lider(i);
+    aplicarEstado(r.estado);
+    som.tocar("missao", 0.5);
+    abrirTime();
+    ficha.abrir(estado.time, 0);
+  } catch (e) { avisar(e.message); }
+} });
 function abrirTime() {
   menuAberto = true;
   pararDirecoes();
-  const lista = $("lista-time");
-  lista.innerHTML = "";
-  estado.time.forEach((c, i) => {
-    const div = document.createElement("div");
-    div.className = "membro";
-    const pct = (100 * c.hp) / c.hp_max;
-    div.innerHTML = `
-      <canvas width="64" height="64"></canvas>
-      <div>
-        <b>${c.nome}</b> Nv ${c.nivel} ${tipoTag(c.tipo)}
-        <div class="barra"><div class="hp${pct < 20 ? " baixo" : pct < 50 ? " medio" : ""}" style="width:${pct}%"></div></div>
-        HP ${c.hp}/${c.hp_max} · XP ${c.xp - c.xp_nivel}/${c.xp_proximo - c.xp_nivel}<br>
-        ${c.golpes.map((g) => g.nome).join(", ")}<br>
-        <span class="dica">${textoEvolucoes(c.especie)}</span>
-      </div>`;
-    desenharCriatura(div.querySelector("canvas"), c.especie, D.criaturas[c.especie]);
-    if (i > 0) {
-      const b = document.createElement("button");
-      b.textContent = "Liderar";
-      b.onclick = async () => {
-        const r = await api.lider(i);
-        aplicarEstado(r.estado);
-        abrirTime();
-      };
-      div.lastElementChild.appendChild(b);
-    }
-    lista.appendChild(div);
-  });
-  if (estado.caixa.length) {
-    const p = document.createElement("p");
-    p.className = "dica";
-    p.textContent = `Na bolsa dimensional (${tecla("B")} para abrir): ${estado.caixa.map((c) => c.nome).join(", ")}`;
-    lista.appendChild(p);
-  }
+  ficha.conhecidas = new Set([...estado.time, ...estado.caixa].map((c) => c.especie)); // as outras evoluções aparecem como sombra
+  $("lista-time").replaceChildren(...estado.time.map((c, i) => {
+    const b = document.createElement("button"), pct = (100 * c.hp) / c.hp_max;
+    b.type = "button";
+    b.className = `membro${c.hp <= 0 ? " caida" : ""}`;
+    b.style.cssText = `--q:${i};--cor:${D.tipos.cores[c.tipo]}`;
+    b.innerHTML = `<canvas width="84" height="84"></canvas><span class="membro-info"><b>${c.nome}</b>${i === 0 ? '<span class="lider">★ líder</span>' : ""}<br>Nível ${c.nivel} ${tipoTag(c.tipo)}
+      <span class="barra"><span class="hp${pct < 20 ? " baixo" : pct < 50 ? " medio" : ""}" style="width:${pct}%"></span></span><small>${c.hp <= 0 ? "sem forças" : `vida ${c.hp}/${c.hp_max}`}</small></span><span class="seta">›</span>`;
+    b.onclick = () => ficha.abrir(estado.time, i);
+    return b;
+  }));
+  $("time-bolsa").textContent = estado.caixa.length ? `Na bolsa dimensional (${tecla("B")}): ${estado.caixa.length} ${estado.caixa.length === 1 ? "criatura" : "criaturas"}` : "";
   $("menu-time").classList.remove("oculto");
+  cancelAnimationFrame(abrirTime.raf);
+  let antes = -1;
+  const passo = (t) => { // as criaturas se mexem na lista
+    if (!menuAberto) return;
+    const q = Math.floor(t / 450) % 2;
+    if (q !== antes) [...$("lista-time").querySelectorAll("canvas")].forEach((cv, i) => {
+      const g = cv.getContext("2d"), c = estado.time[i];
+      if (!c) return;
+      g.imageSmoothingEnabled = false; g.clearRect(0, 0, 84, 84);
+      g.drawImage(spriteCriatura(c.especie, D.criaturas[c.especie], 42, c.hp > 0 ? (q + i) % 2 : 0), 0, 0, 84, 84);
+    });
+    antes = q;
+    abrirTime.raf = requestAnimationFrame(passo);
+  };
+  abrirTime.raf = requestAnimationFrame(passo);
 }
 
 function fecharTime() {
   menuAberto = false;
+  ficha.fechar();
   $("menu-time").classList.add("oculto");
 }
+$("time-fechar").onclick = fecharTime;
 
 // ---------- Beta 3.0: conversar com os moradores ----------
 let conversa = null; // { d: diálogo do servidor, i: fala atual, npc }
 async function falar() {
   if (conversa) return botaoPrincipal();
-  if (!estado || ocupado || batalha.ativa || menuAberto || bolsa.aberta || diarioAberto) return;
+  if (!estado || ocupado || batalha.ativa || menuAberto || bolsa.aberta || diario.aberto) return;
   let id = null;
   if (fp.ativa) { // primeira pessoa: quem está na mira (até 2 passos), senão quem está do lado
     const mira = fp.npcNaMira();
@@ -537,7 +546,7 @@ const fotografados = new WeakSet(); // a mesma criatura/bicho só conta uma vez
 const nomeAlvo = (a) => (a.startsWith("fossil") ? "Fóssil gigante" : D.missoes.alvos[a] || D.criaturas[a]?.nome || "Algo misterioso");
 let tirando = false;
 async function tirarFoto() {
-  if (!estado?.itens?.camera || tirando || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diarioAberto) return;
+  if (!estado?.itens?.camera || tirando || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto) return;
   tirando = true;
   som.tocar("foto", 0.9);
   const vistos = fp.ativa ? fp.alvosVisiveis() : mapa.ambiente.alvosNaTela();
@@ -549,10 +558,14 @@ async function tirarFoto() {
   else g.drawImage($("tela"), 0, 0, 960, 720, 0, 0, c.width, c.height);
   const nomes = [...new Set([...vistos.map((v) => nomeAlvo(v.alvo)), ...(fosseis.length ? ["Fóssil gigante"] : [])])];
   pol.querySelector("span").textContent = nomes.length ? nomes.slice(0, 2).join(" e ") : "Só paisagem";
+  // guarda a foto na galeria do celular ou na pasta de fotos do PC, com ou sem missão
+  const recado = pol.querySelector("small");
+  recado.textContent = "Guardando...";
+  guardarFoto(c, mapa.ambiente.regiao || terrenoAqui() || "").then((t) => { recado.textContent = t; }, () => { recado.textContent = "Não consegui guardar a foto"; });
   for (const id of ["flash", "polaroide"]) { const el = $(id); el.classList.add("oculto"); void el.offsetWidth; el.classList.remove("oculto"); }
   setTimeout(() => $("flash").classList.add("oculto"), 500);
   clearTimeout(tirarFoto.timer);
-  tirarFoto.timer = setTimeout(() => pol.classList.add("oculto"), 2800);
+  tirarFoto.timer = setTimeout(() => pol.classList.add("oculto"), 3800);
   const novos = vistos.filter((v) => !fotografados.has(v.ref));
   const alvos = [...novos.map((v) => v.alvo), ...fosseis];
   try {
@@ -570,76 +583,34 @@ async function tirarFoto() {
   }
 }
 
-// ---------- Beta 3.0: diário (missões e itens) ----------
-let diarioAberto = false;
+// ---------- Diário (js/diario.js) ----------
+const diario = new Diario({ D, api, som, tecla: (t) => tecla(t), nomeAlvo, desenharRetrato, avisar: (t) => avisar(t), aoUsar: async (item, i) => {
+  try {
+    const r = await api.usarItem(item, i);
+    aplicarEstado(r.estado);
+    som.tocar("missao", 0.5);
+    avisar(r.eventos.join(" "));
+    return r.estado;
+  } catch (e) { avisar(e.message); }
+} });
 function alternarDiario() {
   if (!estado || batalha.ativa || bolsa.aberta || menuAberto || conversa) return;
-  diarioAberto ? fecharDiario() : abrirDiario();
-}
-function fecharDiario() { diarioAberto = false; $("diario").classList.add("oculto"); }
-function abrirDiario() {
-  diarioAberto = true;
+  if (diario.aberto) return diario.fechar();
   pararDirecoes();
-  const y = estado.yanjiro, M = D.missoes;
-  $("diario-yanjiro").innerHTML = `⭐ <b>Yanjiro</b> · Nível ${y.nivel} · XP ${y.xp - y.xp_nivel}/${y.xp_proximo - y.xp_nivel} para o próximo nível`;
-  const todos = [...estado.time, ...estado.caixa];
-  const linhaObj = (o, reg) => o.tipo === "foto"
-    ? `📸 ${nomeAlvo(o.alvo)}: ${Math.min(o.qtd, reg.fotos?.[o.alvo] || 0)}/${o.qtd}`
-    : o.tipo === "derrotar" ? `⚔️ Derrotar ${D.criaturas[o.especie].nome}: ${Math.min(o.qtd, reg.derrotas?.[o.especie] || 0)}/${o.qtd}`
-    : o.tipo === "visitar" ? `🧭 ${o.lugar}: ${reg.visitas?.includes(o.lugar) ? "visitado ✓" : "ainda não visitado"}`
-    : `🐾 ${D.criaturas[o.especie].nome}: ${Math.min(o.qtd, todos.filter((c) => c.especie === o.especie).length)}/${o.qtd}`;
-  const ativas = [], feitas = [];
-  for (const m of M.missoes) {
-    const reg = estado.missoes[m.id];
-    if (!reg) continue;
-    const quem = M.npcs[m.entrega || m.npc];
-    if (reg.estado === "ativa") ativas.push(`<div class="missao"><b>${m.titulo}</b> <span class="dica">(${m.vila})</span><br>${m.resumo}
-      <ul>${m.objetivos.map((o) => `<li>${linhaObj(o, reg)}</li>`).join("")}</ul><span class="dica">Entregar para: ${quem.nome} (${quem.vila})</span></div>`);
-    else if (reg.estado === "esperando") ativas.push(`<div class="missao"><b>${m.titulo}</b><br>${M.npcs[m.visita.npc].nome} disse que vai te procurar quando terminar o estudo. Continue explorando!</div>`);
-    else feitas.push(`<div class="missao feita">✅ <b>${m.titulo}</b> <span class="dica">(${m.vila})</span></div>`);
-  }
-  $("diario-missoes").innerHTML = (ativas.join("") || `<p class="dica">Nenhuma missão agora. Converse com os moradores das vilas (${tecla("E")}): quem tem missão tem um "!" em cima da cabeça.</p>`) + feitas.join("");
-  const lista = $("diario-itens");
-  lista.innerHTML = "";
-  const itens = Object.entries(estado.itens || {});
-  if (!itens.length) lista.innerHTML = `<p class="dica">A bolsa de itens está vazia.</p>`;
-  for (const [id, q] of itens) {
-    const info = M.itens[id];
-    if (!info) continue;
-    const div = document.createElement("div");
-    div.className = "item";
-    const ico = info.cor ? `<span class="ico bolinha" style="background:${info.cor}"></span>` : `<span class="ico">${info.icone}</span>`;
-    div.innerHTML = `${ico}<div style="flex:1"><b>${info.nome}</b>${info.chave ? "" : ` x${q}`}<small>${info.desc}</small></div>`;
-    if (info.usar === "criatura") {
-      const b = document.createElement("button");
-      b.textContent = "Usar";
-      b.onclick = () => escolherCriaturaPara(id, div);
-      div.appendChild(b);
-    }
-    lista.appendChild(div);
-  }
-  $("diario").classList.remove("oculto");
+  diario.abrir(estado);
 }
-function escolherCriaturaPara(item, div) {
-  div.nextElementSibling?.classList.contains("usar-em") && div.nextElementSibling.remove();
-  const box = document.createElement("div");
-  box.className = "usar-em";
-  box.textContent = "Usar em: ";
-  estado.time.forEach((c, i) => {
-    const b = document.createElement("button");
-    b.textContent = `${c.nome} (${c.hp}/${c.hp_max})`;
-    b.disabled = c.hp >= c.hp_max;
-    b.onclick = async () => {
-      try {
-        const r = await api.usarItem(item, i);
-        aplicarEstado(r.estado);
-        avisar(r.eventos.join(" "));
-        abrirDiario();
-      } catch (e) { avisar(e.message); }
-    };
-    box.appendChild(b);
-  });
-  div.after(box);
+let paginasAntes = null, timerPagina;
+function vigiarPaginas() { // o Yanjiro escreveu uma página? mostra um aviso pequeno e marca o botão do diário
+  $("bt-diario").classList.toggle("nova", diario.novas(estado).length > 0);
+  const n = estado.paginas?.length || 0;
+  if (paginasAntes !== null && n > paginasAntes) {
+    const el = $("pagina-nova");
+    el.classList.add("oculto"); void el.offsetWidth; el.classList.remove("oculto");
+    clearTimeout(timerPagina);
+    timerPagina = setTimeout(() => el.classList.add("oculto"), 4200);
+    som.tocar("escrever", 0.7);
+  }
+  paginasAntes = n;
 }
 
 // ---------- Início ----------
@@ -697,8 +668,10 @@ window.voltarDoCelular = () => {
   if (naCapa) return false;
   if (!$("sair").classList.contains("oculto")) { $("sair").classList.add("oculto"); return true; }
   if (conversa) { fecharDialogo(); return true; }
-  if (diarioAberto) { fecharDiario(); return true; }
+  if (diario.editando) { diario.fecharEditor(); return true; }
+  if (diario.aberto) { diario.fechar(); return true; }
   if (bolsa.aberta) { bolsa.fechar(); return true; }
+  if (ficha.aberta) { ficha.fechar(); return true; }
   if (menuAberto) { fecharTime(); return true; }
   if (batalha.ativa) return true; // na batalha o voltar não faz nada (para não sair sem querer)
   return false;
@@ -731,7 +704,7 @@ let anterior = performance.now();
 function quadro(agora) {
   const dt = Math.max(0, Math.min(0.05, (agora - anterior) / 1000)); // o 1º quadro pode vir "antes" do relógio
   anterior = agora;
-  const semControle = !estado || naCapa || batalha.ativa || bolsa.aberta || conversa || diarioAberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
+  const semControle = !estado || naCapa || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
   if (fp.ativa) fp.quadro(dt, agora / 1000, !semControle && !menuAberto && !ocupado && !estado?.batalha);
   else mapa.desenhar(dt, agora / 1000);
   if (visitaEsperando && !semControle && !menuAberto && !ocupado && !enviando && !pendentes.length && !estado.batalha) {
@@ -739,7 +712,7 @@ function quadro(agora) {
     visitaEsperando = null;
     chegarVisita(v);
   }
-  som.abafar(batalha.ativa || menuAberto || bolsa.aberta);
+  som.abafar(batalha.ativa || menuAberto || bolsa.aberta || diario.aberto);
   if (batalhaAntes && !batalha.ativa) fimBatalha = agora;
   batalhaAntes = batalha.ativa;
   vigiarRegiao(agora);

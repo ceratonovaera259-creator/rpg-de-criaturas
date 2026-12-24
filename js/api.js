@@ -41,6 +41,7 @@ export const api = LOCAL ? {
   aceitar: (id) => local("rota_missao", { aceitar: id }),
   foto: (alvos) => local("rota_foto", { alvos }),
   usarItem: (usar, criatura) => local("rota_item", { usar, criatura }),
+  anotacoes: (corpo = {}) => local("rota_anotacoes", corpo),
   // a versão publicada mais nova: lida da internet, sem cache (é assim que o app descobre a atualização)
   versao: async () => (await fetch(`dados/versao.json?t=${Date.now()}`, { cache: "no-store" })).json(),
 } : {
@@ -56,5 +57,7 @@ export const api = LOCAL ? {
   aceitar: (id) => req("POST", "/api/missao", { aceitar: id }),
   foto: (alvos) => req("POST", "/api/foto", { alvos }),
   usarItem: (usar, criatura) => req("POST", "/api/item", { usar, criatura }),
+  anotacoes: (corpo = {}) => req("POST", "/api/anotacoes", corpo),
+  salvarFoto: (imagem, lugar) => req("POST", "/api/foto-salvar", { imagem, lugar }),
   versao: () => req("GET", "/api/versao"),
 };

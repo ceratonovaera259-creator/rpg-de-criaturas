@@ -1,0 +1,230 @@
+{
+ "_sobre": "Diário do Yanjiro: páginas que ele escreve sozinho (abrem por lugar visitado, missão concluída ou nível), informações das criaturas e notas dos itens.",
+ "paginas": [
+  {
+   "id": "inicio",
+   "quando": {
+    "inicio": true
+   },
+   "titulo": "Primeira página",
+   "texto": "Comprei este caderno para não esquecer nada. A partir de hoje não viajo mais só: tenho uma criatura do meu lado, e ela já tentou morder a capa. O mundo depois da Clareira é bem maior do que eu imaginava. Vou anotar tudo o que eu encontrar."
+  },
+  {
+   "id": "musgo",
+   "quando": {
+    "lugar": "Floresta Sombria"
+   },
+   "titulo": "Floresta Sombria",
+   "texto": "Aqui escurece antes da hora. As copas são tão fechadas que ouço mais do que vejo: pica-pau, galho quebrando, alguma coisa se arrastando nas folhas. Anotar: não sair da trilha sem necessidade."
+  },
+  {
+   "id": "picos",
+   "quando": {
+    "lugar": "Picos Gelados"
+   },
+   "titulo": "Picos Gelados",
+   "texto": "O frio daqui entra pela manga do casaco. À noite ouvi um uivo comprido vindo do alto. As criaturas ficaram paradas, todas olhando para o mesmo lado. Eu também parei."
+  },
+  {
+   "id": "deserto",
+   "quando": {
+    "lugar": "Deserto Dourado"
+   },
+   "titulo": "Deserto Dourado",
+   "texto": "Andei horas e as minhas pegadas sumiam atrás de mim. Vi água brilhando ao longe, corri até lá e era só areia quente. Lição do dia: o deserto mente."
+  },
+  {
+   "id": "vulcao",
+   "quando": {
+    "lugar": "Vulcão Rubro"
+   },
+   "titulo": "Vulcão Rubro",
+   "texto": "O chão treme de leve, como se respirasse. As criaturas de fogo ficam à vontade aqui; as outras me olham como se a ideia tivesse sido péssima. Talvez tenha sido."
+  },
+  {
+   "id": "espelhado",
+   "quando": {
+    "lugar": "Lago Espelhado"
+   },
+   "titulo": "Lago Espelhado",
+   "texto": "A água é tão parada que o céu aparece inteiro dentro dela. Fiquei sentado na beira sem fazer nada. Foi um bom dia."
+  },
+  {
+   "id": "bebedouro",
+   "quando": {
+    "lugar": "Bebedouro das Matas"
+   },
+   "titulo": "Bebedouro das Matas",
+   "texto": "Cervo, alce, pássaro, todos bebendo lado a lado, sem briga. Acho que existe um acordo aqui que ninguém precisou escrever."
+  },
+  {
+   "id": "ruinas",
+   "quando": {
+    "lugar": "Ruínas Antigas"
+   },
+   "titulo": "Ruínas Antigas",
+   "texto": "Pedras empilhadas por alguém, muito tempo atrás. Não achei nome, nem data. Fiz um desenho das colunas para comparar se eu encontrar outras iguais."
+  },
+  {
+   "id": "cachoeiras",
+   "quando": {
+    "lugar": "Vila das Cachoeiras"
+   },
+   "titulo": "O som da água",
+   "texto": "Na Vila das Cachoeiras ninguém fala baixo, porque a água não deixa. Dormi muito bem com esse barulho."
+  },
+  {
+   "id": "trovao",
+   "quando": {
+    "lugar": "Vila do Trovão"
+   },
+   "titulo": "Cabelo em pé",
+   "texto": "No planalto o ar estala antes do raio cair. O povo da Vila do Trovão conta os segundos entre a luz e o barulho como quem conta história. Aprendi a contar também."
+  },
+  {
+   "id": "cristais",
+   "quando": {
+    "lugar": "Vila dos Cristais"
+   },
+   "titulo": "Pedra que brilha",
+   "texto": "À noite os rochedos guardam um pouco de luz. Encostei a mão num cristal e ele estava morno. A Geóloga riu quando contei. Depois anotou."
+  },
+  {
+   "id": "oasis",
+   "quando": {
+    "lugar": "Oásis Escondido"
+   },
+   "titulo": "Desta vez era verdade",
+   "texto": "Quando vi as palmeiras, achei que era outra miragem e quase dei meia-volta. Enchi o cantil duas vezes, só para ter certeza."
+  },
+  {
+   "id": "espiritual",
+   "quando": {
+    "lugar": "Floresta Espiritual"
+   },
+   "titulo": "Floresta Espiritual",
+   "texto": "Tudo aqui é azul e silencioso. Vi formas de criaturas que eu conheço, só que feitas de luz. Elas me olharam e seguiram andando. Falei baixo o tempo todo, sem saber por quê."
+  },
+  {
+   "id": "anciao",
+   "quando": {
+    "lugar": "Grande Árvore Espiritual"
+   },
+   "titulo": "A Grande Árvore",
+   "texto": "Nunca vi nada tão antigo. Encostei a testa no tronco e o vento parou. Não sei explicar melhor do que isso."
+  },
+  {
+   "id": "trilhas",
+   "quando": {
+    "lugar": "Trilhas Demoníacas"
+   },
+   "titulo": "Cheiro de enxofre",
+   "texto": "A névoa vermelha arde no nariz. Há chamas no caminho que ninguém acendeu. Vi olhos no meio da fumaça e resolvi não contar quantos eram."
+  },
+  {
+   "id": "desfiladeiro",
+   "quando": {
+    "lugar": "Desfiladeiro Demoníaco"
+   },
+   "titulo": "Desfiladeiro Demoníaco",
+   "texto": "Entrei por um lado e já não sei dizer qual. Todo corredor parece saída, e nenhum parece seguro. Marquei as pedras com carvão. Quando voltei, as marcas estavam quentes."
+  },
+  {
+   "id": "reino",
+   "quando": {
+    "lugar": "Reino Infernal"
+   },
+   "titulo": "Do outro lado da ponte",
+   "texto": "Há um castelo depois da lava. Vi as janelas acesas. Se alguém ler isto: eu olhei de longe, e de longe já foi o bastante. Por enquanto."
+  },
+  {
+   "id": "m_camera",
+   "quando": {
+    "missao": "clareira_fotos"
+   },
+   "titulo": "A câmera é minha",
+   "texto": "A Fazendeira pendurou a foto do cervo na parede e deixou a câmera comigo. Desenhar é bom, mas uma foto ninguém discute."
+  },
+  {
+   "id": "m_vulto",
+   "quando": {
+    "missao": "nevada_vulto"
+   },
+   "titulo": "Ela existe",
+   "texto": "Fotografei a Sombra dos Picos. As mãos tremiam, e não era só frio. A Bióloga gritou de alegria. Eu ainda penso no tamanho daquilo."
+  },
+  {
+   "id": "m_folhagudo",
+   "quando": {
+    "missao": "musgo_folhagudo"
+   },
+   "titulo": "Paciência",
+   "texto": "Achei o Folhagudo selvagem quando parei de procurar. O Biólogo disse que é sempre assim. Podia ter avisado antes."
+  },
+  {
+   "id": "m_fosseis",
+   "quando": {
+    "missao": "areias_fosseis"
+   },
+   "titulo": "Gigantes debaixo da areia",
+   "texto": "Três fósseis enormes. Fiquei do lado de uma costela mais alta do que eu, imaginando o bicho inteiro andando por aqui. O que será que fez todos sumirem?"
+  },
+  {
+   "id": "m_escorpiao",
+   "quando": {
+    "missao": "areias_escorpiao"
+   },
+   "titulo": "Veneno e remédio",
+   "texto": "O Arqueólogo atravessou o deserto só para me entregar os antídotos. Do mesmo ferrão saem o veneno e a cura. Guardei a receita aqui no meio das páginas."
+  },
+  {
+   "id": "m_dragao",
+   "quando": {
+    "missao": "trovao_dragao"
+   },
+   "titulo": "O dragão no meio do raio",
+   "texto": "Ele passou por dentro da nuvem como se ela fosse água. A crina soltava faíscas. O Vigia não é mais o único acordado que viu."
+  },
+  {
+   "id": "nivel5",
+   "quando": {
+    "nivel": 5
+   },
+   "titulo": "Reli o começo",
+   "texto": "Voltei à primeira página e ri de mim. Eu tinha medo de barulho no mato. Ainda tenho, mas agora sei o nome de quem faz o barulho."
+  }
+ ],
+ "criaturas": {
+  "brasito": "Curioso e esquentadinho. A chama da cauda cresce quando ele fica bravo e quase apaga quando dorme.",
+  "fornalhao": "O calor do corpo dele seca roupa molhada em minutos. Protege o time com unhas, dentes e brasa.",
+  "magmordo": "Só o calor do vulcão desperta esta forma. O corpo racha e, por baixo, corre magma.",
+  "cinzarion": "Deixa um rastro de cinza por onde passa. Calmo de longe, um incêndio de perto.",
+  "gotalim": "Parece uma gota com cara de poucos amigos, mas adora companhia. Vive perto de lagos e rios.",
+  "marolha": "Nada como se empurrasse o rio inteiro. Fica inquieto quando passa muito tempo longe da água.",
+  "glacimar": "A água do corpo congelou no frio dos picos e virou armadura. O sopro dele cobre o chão de gelo.",
+  "abissauro": "Vem do fundo, onde a luz não chega. As pintas do corpo brilham no escuro como estrelas.",
+  "brotinho": "Passa a manhã parado tomando sol. A folhinha da cabeça vira para onde a luz estiver.",
+  "folhagudo": "As folhas ficaram afiadas e o olhar também. É raro ver um solto na natureza.",
+  "cactorr": "Aprendeu a guardar água no deserto. A flor é bonita; os espinhos em volta explicam por que ninguém a pegou.",
+  "arvoredo": "Carrega uma copa inteira nas costas. Quando dorme, passarinhos fazem ninho nele.",
+  "ratilho": "Pequeno, rápido e sempre com fome. Se a comida sumiu, provavelmente foi ele.",
+  "ratazor": "Os dentes nunca param de crescer, então ele rói de tudo: madeira, pedra e a paciência dos outros.",
+  "faiscol": "O pelo arrepiado guarda eletricidade. Um carinho nele sempre termina em choque.",
+  "voltaurus": "Os chifres atraem raios de propósito. Quando ele corre, o chão estala.",
+  "pedrisco": "Parado, ninguém diz que é uma criatura. Já teve viajante que sentou em cima.",
+  "rochedao": "Lento para andar e impossível de empurrar. O musgo das costas mostra há quanto tempo ele está por aí.",
+  "areiao": "Cava túneis na areia e só deixa a carapaça de fora. A carapaça é dura como tijolo.",
+  "duneon": "Move-se dentro da duna como se nadasse. As cristas das costas parecem montes de areia de longe.",
+  "flocudo": "Uma bolinha de neve que não derrete. Rola ladeira abaixo por pura diversão.",
+  "nevasco": "O pelo grosso aguenta qualquer nevasca, porque muitas vezes é ele quem traz a nevasca.",
+  "lavareco": "Toma banho de lava e sai limpinho. Adora metal quente, para tristeza dos ferreiros.",
+  "vulcanor": "Traz um pequeno vulcão nas costas. Quando ele se irrita, a fumaça avisa primeiro.",
+  "escorpiao": "Vive escondido em tocas na areia. O veneno é perigoso, mas o corpo se regenera sozinho."
+ },
+ "itens": {
+  "camera": "As fotos ficam guardadas na galeria do celular ou na pasta de fotos do computador. Ela é sua mesmo depois das missões.",
+  "antidoto": "Feito com o veneno do Escorpião do Deserto. Use em uma criatura do time que perdeu vida.",
+  "receita_antidoto": "Letra corrida do Arqueólogo, com uma mancha de areia no canto. Precisa de uma bancada."
+ },
+ "essencia": "Ainda não sei para que serve, mas pulsa de leve na mão. Vou guardar todas."
+}

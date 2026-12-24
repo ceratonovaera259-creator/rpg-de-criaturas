@@ -84,6 +84,44 @@ export class Som {
     this.efeitos.gain.setTargetAtTime(sim ? 0.15 : 1, t, 0.4);
   }
 
+  // Eco de lugar enorme (a bolsa por dentro): devolve um destino que toca o som seco e o eco dele
+  eco(destino, quanto) {
+    const ctx = this.ctx;
+    if (!this.impulso) {
+      const n = Math.floor(ctx.sampleRate * 2.2);
+      this.impulso = ctx.createBuffer(2, n, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = this.impulso.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; }
+    }
+    const e = ctx.createGain(), c = ctx.createConvolver(), g = ctx.createGain();
+    c.buffer = this.impulso; g.gain.value = quanto;
+    e.connect(destino); e.connect(c); c.connect(g); g.connect(destino);
+    return e;
+  }
+
+  // O som de dentro da bolsa enquanto ela está aberta: um coro grave e prateado, bem baixinho
+  bolsaAmbiente(ligar) {
+    if (this.dentro) {
+      const { g, fontes } = this.dentro, t = this.ctx.currentTime;
+      g.gain.setTargetAtTime(0, t, 0.15);
+      fontes.forEach((o) => o.stop(t + 1));
+      this.dentro = null;
+    }
+    if (!ligar || !this.ctx || this.ctx.state !== "running") return;
+    const ctx = this.ctx, t = ctx.currentTime, g = ctx.createGain(), f = this.filtro("lowpass", 900, 0.6), fontes = [];
+    g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(0.05, t + 0.7, 0.6);
+    f.connect(g); g.connect(this.mestre);
+    [73.4, 110, 146.8, 220.6, 293.1, 440.9].forEach((freq, i) => {
+      const o = ctx.createOscillator(), v = ctx.createGain(), lfo = ctx.createOscillator(), p = ctx.createGain();
+      o.type = i < 2 ? "triangle" : "sine"; o.frequency.value = freq; v.gain.value = 0.3 / (1 + i * 0.35);
+      lfo.frequency.value = 0.07 + i * 0.043; p.gain.value = v.gain.value * 0.6;
+      lfo.connect(p); p.connect(v.gain); o.connect(v); v.connect(f); o.start(t); lfo.start(t);
+      fontes.push(o, lfo);
+    });
+    const ar = this.fonte(this.branco), fa = this.filtro("bandpass", 1700, 0.8), ga = ctx.createGain();
+    ga.gain.value = 0.05; ar.connect(fa); fa.connect(ga); ga.connect(g); fontes.push(ar);
+    this.dentro = { g, fontes };
+  }
+
   // ---------- Peças básicas ----------
   criarRuido(marrom) {
     const ctx = this.ctx, n = ctx.sampleRate * 3;
@@ -249,8 +287,9 @@ export class Som {
   }
 
   // ---------- Sons soltos ----------
-  saida(vol, pan) {
+  saida(vol, pan, menu = false) {
     const g = this.ganho(vol);
+    if (menu) { g.connect(this.mestre); return g; } // bolsa, diário e ficha não ficam abafados com o mundo
     if (this.ctx.createStereoPanner) {
       const p = this.ctx.createStereoPanner();
       p.pan.value = Math.max(-1, Math.min(1, pan));
@@ -291,7 +330,7 @@ export class Som {
   tocar(nome, vol = 1, pan = 0, extra) {
     if (!this.ctx || this.ctx.state !== "running" || this.mudo) return;
     const fn = SONS[nome];
-    if (fn) fn.call(this, this.saida(vol, pan), extra);
+    if (fn) fn.call(this, this.saida(vol, pan, MENUS.has(nome)), extra);
   }
 
   passo(terreno) {
@@ -300,6 +339,8 @@ export class Som {
     if (fn) fn.call(this, this.saida(1, rnd(-0.1, 0.1)));
   }
 }
+
+const MENUS = new Set(["fenda", "fendaFecha", "fendaTroca", "pagina", "livro", "escrever", "ficha", "fala"]);
 
 // Cada som recebe o "destino" (já com volume e lado) e monta os osciladores/ruídos.
 const SONS = {
@@ -390,15 +431,28 @@ const SONS = {
   alce(s) {
     this.tom(s, { tipo: "sawtooth", f0: 170, f1: 115, dur: 1.0, vol: 0.08, ataque: 0.18, filtro: this.filtro("lowpass", 650) });
   },
-  fenda(s) { // a rachadura prateada correndo (vidro trincando) e a fenda abrindo (brilho subindo)
-    for (let i = 0; i < 7; i++) this.rajada(s, { em: i * 0.045, dur: 0.03, vol: rnd(0.12, 0.22), tipo: "highpass", f: 2500 + i * 500 });
-    this.tom(s, { f0: 420, f1: 1680, em: 0.3, dur: 0.7, vol: 0.06, ataque: 0.15 });
-    this.tom(s, { f0: 630, f1: 2520, em: 0.34, dur: 0.6, vol: 0.03, ataque: 0.15 });
-    this.rajada(s, { em: 0.3, dur: 0.6, vol: 0.05, f: 3000, q: 2, ataque: 0.2 });
+  fenda(s) { // o vidro do espaço trinca, corre, e se abre com um baque grave e um coro prateado
+    const e = this.eco(s, 0.5);
+    this.tom(s, { tipo: "triangle", f0: 2100, f1: 900, dur: 0.08, vol: 0.12, ataque: 0.002 });
+    for (let i = 0; i < 16; i++) { // estalos cada vez mais juntos
+      const em = 0.02 + 0.5 * (1 - (1 - i / 16) ** 1.6);
+      this.rajada(e, { em, dur: rnd(0.02, 0.06), vol: rnd(0.1, 0.26), tipo: "highpass", f: rnd(2200, 6000), ataque: 0.001 });
+      if (i % 3 === 0) this.tom(e, { tipo: "triangle", f0: rnd(2600, 5200), f1: rnd(1800, 2600), em, dur: 0.12, vol: 0.03, ataque: 0.002 });
+    }
+    this.tom(s, { f0: 48, f1: 130, em: 0.1, dur: 0.46, vol: 0.2, ataque: 0.3 }); // sucção antes de abrir
+    this.tom(s, { f0: 120, f1: 34, em: 0.55, dur: 0.9, vol: 0.42, ataque: 0.008 }); // baque
+    this.rajada(s, { em: 0.55, dur: 0.7, vol: 0.32, tipo: "lowpass", f: 420, marrom: true, ataque: 0.01 });
+    this.rajada(e, { em: 0.55, dur: 0.4, vol: 0.2, tipo: "highpass", f: 3200, ataque: 0.004 });
+    for (let i = 0; i < 12; i++) this.tom(e, { tipo: "triangle", f0: rnd(2400, 6200), em: 0.6 + i * rnd(0.03, 0.07), dur: rnd(0.15, 0.4), vol: 0.022, ataque: 0.002 }); // cacos caindo
+    [294, 440, 587, 740, 880].forEach((f, i) => this.tom(e, { f0: f * 0.98, f1: f, em: 0.62 + i * 0.05, dur: 1.6, vol: 0.035, ataque: 0.35 }));
   },
-  fendaFecha(s) {
-    this.tom(s, { f0: 1600, f1: 380, dur: 0.35, vol: 0.05, ataque: 0.02 });
-    this.rajada(s, { em: 0.3, dur: 0.04, vol: 0.15, tipo: "highpass", f: 3000 });
+  fendaFecha(s) { // tudo é puxado de volta e o vidro se cola
+    const e = this.eco(s, 0.4);
+    this.rajada(s, { dur: 0.52, vol: 0.2, tipo: "bandpass", f: 900, q: 0.8, ataque: 0.42 });
+    this.tom(s, { f0: 90, f1: 260, dur: 0.5, vol: 0.18, ataque: 0.4 });
+    [880, 587, 440, 294].forEach((f, i) => this.tom(e, { f0: f, f1: f * 0.8, em: i * 0.09, dur: 0.4, vol: 0.035, ataque: 0.03 }));
+    this.tom(s, { f0: 150, f1: 45, em: 0.5, dur: 0.3, vol: 0.35, ataque: 0.004 });
+    for (let i = 0; i < 5; i++) this.rajada(e, { em: 0.49 + i * 0.025, dur: 0.03, vol: 0.16, tipo: "highpass", f: 3000 + i * 700, ataque: 0.001 });
   },
   foto(s) { // obturador da câmera: clique-clac e o "vuuu" do flash carregando
     this.rajada(s, { dur: 0.025, vol: 0.35, tipo: "highpass", f: 2200 });
@@ -411,9 +465,28 @@ const SONS = {
   missao(s) { // missão nova ou concluída: arpejo curtinho
     [523, 659, 784, 1047].forEach((f, i) => this.tom(s, { tipo: "triangle", f0: f, em: i * 0.09, dur: 0.22, vol: 0.09 }));
   },
-  fendaTroca(s) { // criatura atravessando a fenda
-    this.tom(s, { f0: 900, f1: 1400, dur: 0.18, vol: 0.05, ataque: 0.01 });
-    this.tom(s, { f0: 1400, f1: 900, em: 0.15, dur: 0.2, vol: 0.04, ataque: 0.01 });
+  fendaTroca(s) { // criatura atravessando a fenda: sopro que passa e um sininho na chegada
+    const e = this.eco(s, 0.45);
+    this.rajada(s, { dur: 0.32, vol: 0.14, tipo: "bandpass", f: 1500, q: 1.2, ataque: 0.16 });
+    this.tom(e, { f0: 420, f1: 1250, dur: 0.3, vol: 0.06, ataque: 0.05 });
+    [1175, 1760].forEach((f, i) => this.tom(e, { tipo: "triangle", f0: f, em: 0.28 + i * 0.08, dur: 0.45, vol: 0.05, ataque: 0.004 }));
+  },
+  pagina(s) { // folha virando
+    this.rajada(s, { dur: 0.3, vol: 0.16, tipo: "bandpass", f: 2600, q: 0.7, ataque: 0.13 });
+    this.rajada(s, { em: 0.2, dur: 0.12, vol: 0.13, tipo: "highpass", f: 3400, ataque: 0.02 });
+    this.rajada(s, { em: 0.33, dur: 0.06, vol: 0.12, tipo: "lowpass", f: 700, ataque: 0.004 });
+  },
+  livro(s) { // a capa de couro abrindo
+    this.tom(s, { f0: 140, f1: 70, dur: 0.14, vol: 0.18, ataque: 0.004 });
+    this.rajada(s, { dur: 0.09, vol: 0.2, tipo: "lowpass", f: 600, marrom: true });
+    this.rajada(s, { em: 0.12, dur: 0.34, vol: 0.14, tipo: "bandpass", f: 2300, q: 0.7, ataque: 0.15 });
+  },
+  escrever(s) { // pena riscando o papel
+    for (let i = 0; i < 6; i++) this.rajada(s, { em: i * 0.07, dur: rnd(0.04, 0.07), vol: 0.1, tipo: "bandpass", f: rnd(3200, 4800), q: 2.5, ataque: 0.015 });
+  },
+  ficha(s) { // a ficha da criatura entrando
+    this.rajada(s, { dur: 0.16, vol: 0.09, tipo: "bandpass", f: 1800, q: 0.9, ataque: 0.07 });
+    [660, 990].forEach((f, i) => this.tom(s, { tipo: "triangle", f0: f, em: 0.06 + i * 0.07, dur: 0.16, vol: 0.06 }));
   },
   trovao(s) { // estalo do raio e o ronco rolando depois
     this.rajada(s, { dur: 0.12, vol: 0.35, tipo: "highpass", f: 1800, ataque: 0.002 });

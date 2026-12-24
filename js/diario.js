@@ -1,0 +1,226 @@
+// Diário do Yanjiro: um livro com quatro partes (missões, itens, o diário dele e as anotações do jogador).
+// A folha da esquerda é a lista; a da direita mostra o que foi escolhido.
+const $ = (id) => document.getElementById(id);
+const ABAS = ["missoes", "itens", "yanjiro", "notas"];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+export class Diario {
+  // aoUsar(item, i): usa o item na criatura i e devolve o estado novo
+  constructor({ D, api, som, tecla, nomeAlvo, desenharRetrato, aoUsar, avisar }) {
+    Object.assign(this, { D, api, som, tecla, nomeAlvo, desenharRetrato, aoUsar, avisar });
+    this.aberto = false;
+    this.aba = "missoes";
+    this.filtro = "pendentes";
+    this.sel = {}; // o que está escolhido em cada parte
+    this.notas = [];
+    $("diario-fechar").onclick = () => this.fechar();
+    for (const b of document.querySelectorAll("#diario .aba")) b.onclick = () => this.irPara(b.dataset.aba);
+    $("nota-cancelar").onclick = () => this.fecharEditor();
+    $("nota-guardar").onclick = () => this.guardarNota();
+    $("nota-editor").addEventListener("keydown", (e) => { // digitando, as teclas não são do jogo
+      e.stopPropagation();
+      if (e.key === "Escape") this.fecharEditor();
+      else if (e.key === "Enter" && (e.ctrlKey || e.target.id === "nota-titulo")) { e.preventDefault(); e.ctrlKey ? this.guardarNota() : $("nota-texto").focus(); }
+    });
+  }
+  get editando() { return !$("nota-editor").classList.contains("oculto"); }
+
+  abrir(estado) {
+    this.estado = estado;
+    this.aberto = true;
+    const el = $("diario");
+    el.classList.remove("oculto", "abrindo"); void el.offsetWidth; el.classList.add("abrindo");
+    this.som.tocar("livro", 0.9);
+    this.montar();
+    this.api.anotacoes().then((r) => { this.notas = r.anotacoes; if (this.aberto && this.aba === "notas") this.montar(); }).catch((e) => this.avisar(e.message));
+  }
+  fechar() {
+    if (this.editando) this.fecharEditor();
+    this.aberto = false;
+    $("diario").classList.add("oculto");
+    this.som.tocar("pagina", 0.7);
+  }
+  // página que o Yanjiro escreveu e o jogador ainda não leu
+  lidas() { try { return new Set(JSON.parse(localStorage.getItem("rpg-paginas-lidas")) || []); } catch { return new Set(); } }
+  novas(estado = this.estado) { const l = this.lidas(); return (estado?.paginas || []).filter((p) => !l.has(p)); }
+
+  irPara(aba) {
+    if (aba === this.aba || !ABAS.includes(aba)) return;
+    const frente = ABAS.indexOf(aba) > ABAS.indexOf(this.aba), folha = $("folha-virando");
+    const antes = { esq: $("folha-esq").innerHTML, dir: $("folha-dir").innerHTML };
+    this.aba = aba;
+    this.montar();
+    // a folha vira levando a página antiga de um lado e a nova do outro
+    folha.children[0].innerHTML = frente ? antes.dir : $("folha-dir").innerHTML;
+    folha.children[1].innerHTML = frente ? $("folha-esq").innerHTML : antes.esq;
+    folha.className = ""; void folha.offsetWidth; folha.className = frente ? "vai" : "volta";
+    clearTimeout(this.tempo);
+    this.tempo = setTimeout(() => { folha.className = "oculto"; }, 560);
+    this.som.tocar("pagina", 0.9);
+  }
+  vizinha(d) { this.irPara(ABAS[ABAS.indexOf(this.aba) + d]); }
+
+  montar() {
+    for (const b of document.querySelectorAll("#diario .aba")) {
+      b.classList.toggle("ativa", b.dataset.aba === this.aba);
+      b.classList.toggle("nova", b.dataset.aba === "yanjiro" && this.novas().length > 0);
+    }
+    const esq = $("folha-esq"), dir = $("folha-dir");
+    esq.replaceChildren(); dir.replaceChildren();
+    ({ missoes: () => this.abaMissoes(esq, dir), itens: () => this.abaItens(esq, dir), yanjiro: () => this.abaYanjiro(esq, dir), notas: () => this.abaNotas(esq, dir) })[this.aba]();
+  }
+
+  // ---------- peças ----------
+  linhas(esq, itens, escolhido, vazio) {
+    const ul = document.createElement("div");
+    ul.className = "lista";
+    if (!itens.length) ul.innerHTML = `<p class="vazio">${vazio}</p>`;
+    itens.forEach((it, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = `linha ${it.classe || ""}${it.id === escolhido ? " sel" : ""}`;
+      b.style.setProperty("--q", Math.min(i, 12));
+      b.innerHTML = `<span class="ico">${it.ico}</span><span class="txt"><b>${it.titulo}</b>${it.sub ? `<small>${it.sub}</small>` : ""}</span>`;
+      b.onclick = () => { this.sel[this.aba] = it.id; this.som.tocar("fala", 0.6); const topo = ul.scrollTop; this.montar(); const l = $("folha-esq").querySelector(".lista"); l.classList.add("parada"); l.scrollTop = topo; };
+      ul.appendChild(b);
+    });
+    esq.appendChild(ul);
+  }
+  escolha(itens) { const s = this.sel[this.aba]; return itens.some((i) => i.id === s) ? s : itens[0]?.id; }
+  titulo(el, texto, sub = "") { el.insertAdjacentHTML("beforeend", `<h2>${texto}</h2>${sub ? `<p class="sub">${sub}</p>` : ""}`); }
+  botao(el, texto, fn, classe = "") { const b = document.createElement("button"); b.type = "button"; b.className = `bt-papel ${classe}`; b.textContent = texto; b.onclick = fn; el.appendChild(b); return b; }
+
+  // ---------- missões ----------
+  grupo(m) {
+    const reg = this.estado.missoes[m.id];
+    return !reg ? "bloqueadas" : reg.estado === "concluida" ? "concluidas" : "pendentes";
+  }
+  livre(m) { return !m.requer || this.estado.missoes[m.requer]?.estado === "concluida"; } // já dá para pegar
+  objetivo(o, reg) {
+    const D = this.D, todos = [...this.estado.time, ...this.estado.caixa];
+    if (o.tipo === "visitar") { const ok = !!reg?.visitas?.includes(o.lugar); return { ico: "🧭", texto: `Encontrar: ${o.lugar}`, tem: ok ? 1 : 0, qtd: 1 }; }
+    if (o.tipo === "foto") return { ico: "📸", texto: `Fotografar: ${this.nomeAlvo(o.alvo)}`, tem: Math.min(o.qtd, reg?.fotos?.[o.alvo] || 0), qtd: o.qtd };
+    if (o.tipo === "derrotar") return { ico: "⚔️", texto: `Derrotar: ${D.criaturas[o.especie].nome}`, tem: Math.min(o.qtd, reg?.derrotas?.[o.especie] || 0), qtd: o.qtd };
+    return { ico: "🐾", texto: `Levar: ${D.criaturas[o.especie].nome}`, tem: Math.min(o.qtd, todos.filter((c) => c.especie === o.especie).length), qtd: o.qtd };
+  }
+  abaMissoes(esq, dir) {
+    const M = this.D.missoes, y = this.estado.yanjiro, por = { pendentes: [], bloqueadas: [], concluidas: [] };
+    for (const m of M.missoes) por[this.grupo(m)].push(m);
+    this.titulo(esq, "Missões", `⭐ Yanjiro · Nível ${y.nivel} · XP ${y.xp - y.xp_nivel}/${y.xp_proximo - y.xp_nivel}`);
+    const f = document.createElement("div");
+    f.className = "filtros";
+    for (const [k, n] of [["pendentes", "Pendentes"], ["bloqueadas", "A desbloquear"], ["concluidas", "Concluídas"]]) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = k === this.filtro ? "sel" : ""; b.innerHTML = `${n} <b>${por[k].length}</b>`;
+      b.onclick = () => { this.filtro = k; this.som.tocar("fala", 0.6); this.montar(); };
+      f.appendChild(b);
+    }
+    esq.appendChild(f);
+    const ico = { pendentes: "📜", bloqueadas: "🔒", concluidas: "✅" }[this.filtro];
+    const itens = por[this.filtro].map((m) => ({ id: m.id, titulo: m.titulo, sub: m.vila, ico: this.filtro === "bloqueadas" && this.livre(m) ? "❗" : ico, classe: this.filtro }))
+      .sort((a, b) => (b.ico === "❗") - (a.ico === "❗")); // as que já dá para pegar vêm primeiro
+    const id = this.escolha(itens);
+    this.linhas(esq, itens, id, { pendentes: `Nenhuma missão agora. Converse com os moradores das vilas (${this.tecla("E")}): quem tem missão tem um "!" em cima da cabeça.`,
+      bloqueadas: "Você já encontrou todas as missões que existem por enquanto!", concluidas: "As missões que você terminar ficam guardadas aqui." }[this.filtro]);
+    const m = M.missoes.find((x) => x.id === id);
+    if (!m) { dir.innerHTML = `<div class="rabisco">✒️</div>`; return; }
+    const reg = this.estado.missoes[m.id], quem = M.npcs[m.entrega || m.npc], dono = M.npcs[m.npc];
+    this.titulo(dir, m.titulo, m.vila);
+    const cx = document.createElement("div");
+    cx.className = "corpo";
+    dir.appendChild(cx);
+    const premio = [m.recompensa.xp ? `${m.recompensa.xp} XP` : "", ...Object.entries({ ...m.recompensa.itens, ...m.visita?.itens }).map(([i, q]) => `${M.itens[i].nome}${M.itens[i].chave ? "" : ` x${q}`}`)].filter(Boolean);
+    if (this.filtro === "bloqueadas") {
+      const antes = !this.livre(m) ? M.missoes.find((x) => x.id === m.requer) : null;
+      cx.innerHTML = `<div class="pessoa"><canvas width="84" height="120"></canvas><p><b>${dono.nome}</b><br>${m.vila}</p></div>
+        <h4>Como desbloquear</h4><p>${antes ? `Primeiro termine a missão <b>${antes.titulo}</b> (${antes.vila}). Depois volte e fale com: ${dono.nome}.` : `Já está esperando por você! Vá até ${m.vila} e fale com: <b>${dono.nome}</b>.`}</p>`;
+      this.desenharRetrato(cx.querySelector("canvas"), dono.visual);
+      return;
+    }
+    const feita = this.filtro === "concluidas", espera = reg.estado === "esperando";
+    const obj = m.objetivos.map((o) => { const r = this.objetivo(o, reg); if (feita || espera) r.tem = r.qtd; return `<li class="${r.tem >= r.qtd ? "ok" : ""}"><span>${r.ico} ${r.texto}</span><b>${r.tem}/${r.qtd}</b><i style="--v:${(100 * r.tem) / r.qtd}%"></i></li>`; }).join("");
+    cx.innerHTML = `<p>${m.resumo}</p><ul class="objetivos">${obj}</ul>
+      ${espera ? `<p class="destaque">${M.npcs[m.visita.npc].nome} vai te procurar quando terminar o estudo. Continue explorando!</p>` : feita ? `<p class="fala">“${m.fim[0]}”<br><small>${quem.nome}, ${quem.vila}</small></p>` : `<p class="destaque">Entregar para: <b>${quem.nome}</b> (${quem.vila})</p>`}
+      <p class="premio">🎁 ${premio.join(" · ")}</p>${feita ? `<span class="carimbo">Concluída</span>` : ""}`;
+  }
+
+  // ---------- itens ----------
+  iconeItem(info) { return info.cor ? `<i class="essencia" style="--c:${info.cor}"></i>` : info.icone; }
+  abaItens(esq, dir) {
+    const M = this.D.missoes, X = this.D.diario, tem = Object.entries(this.estado.itens || {}).filter(([i]) => M.itens[i]);
+    this.titulo(esq, "Itens", `${tem.length} de ${Object.keys(M.itens).length} tipos encontrados`);
+    const itens = tem.map(([i, q]) => ({ id: i, titulo: M.itens[i].nome, sub: M.itens[i].chave ? "item especial" : `quantidade: ${q}`, ico: this.iconeItem(M.itens[i]) }));
+    const id = this.escolha(itens);
+    this.linhas(esq, itens, id, "Ainda não tem nada aqui. As missões das vilas dão itens.");
+    if (!id) { dir.innerHTML = `<div class="rabisco">🎒</div>`; return; }
+    const info = M.itens[id], fontes = M.missoes.filter((m) => m.recompensa.itens?.[id] || m.visita?.itens?.[id] || (id === "camera" && m.da_camera));
+    this.titulo(dir, info.nome, info.chave ? "Item especial" : `Você tem ${this.estado.itens[id]}`);
+    const cx = document.createElement("div");
+    cx.className = "corpo";
+    const nota = X.itens[id] || (id.startsWith("essencia") ? X.essencia : "");
+    cx.innerHTML = `<div class="vitrine"><span>${this.iconeItem(info)}</span></div><p>${info.desc}</p>${nota ? `<p class="fala">${nota}</p>` : ""}
+      <h4>Onde se consegue</h4><ul class="fontes">${fontes.map((m) => `<li>${this.grupo(m) === "concluidas" ? "✅" : "•"} ${m.titulo} <small>(${m.vila})</small></li>`).join("")}</ul>`;
+    dir.appendChild(cx);
+    if (info.usar === "criatura") {
+      cx.insertAdjacentHTML("beforeend", "<h4>Usar em</h4>");
+      const box = document.createElement("div");
+      box.className = "usar-em";
+      this.estado.time.forEach((c, i) => {
+        this.botao(box, `${c.nome} ${c.hp}/${c.hp_max}`, async () => { const e = await this.aoUsar(id, i); if (e) { this.estado = e; this.montar(); } }).disabled = c.hp >= c.hp_max;
+      });
+      cx.appendChild(box);
+    }
+  }
+
+  // ---------- o diário do próprio Yanjiro ----------
+  abaYanjiro(esq, dir) {
+    const P = this.D.diario.paginas, novas = new Set(this.novas()), minhas = this.estado.paginas.map((id) => P.find((p) => p.id === id)).filter(Boolean);
+    this.titulo(esq, "Diário do Yanjiro", `${minhas.length} de ${P.length} páginas escritas`);
+    const itens = minhas.map((p, i) => ({ id: p.id, titulo: p.titulo, sub: `página ${i + 1}`, ico: novas.has(p.id) ? "🆕" : "✒️" })).reverse(); // a mais nova em cima
+    const id = this.escolha(itens);
+    this.linhas(esq, itens, id, "");
+    const p = P.find((x) => x.id === id);
+    if (!p) return;
+    if (novas.has(id)) localStorage.setItem("rpg-paginas-lidas", JSON.stringify([...this.lidas(), id]));
+    this.titulo(dir, p.titulo);
+    dir.insertAdjacentHTML("beforeend", `<div class="corpo manuscrito">${p.texto.split(/(?<=[.!?]) /).map((f, i) => `<span style="--q:${i}">${f} </span>`).join("")}<p class="assina">Yanjiro</p></div>`);
+  }
+
+  // ---------- anotações do jogador ----------
+  fecharEditor() { $("nota-editor").classList.add("oculto"); document.activeElement?.blur(); }
+  abrirEditor(n = null) {
+    this.nota = n?.id ?? null;
+    $("nota-titulo").value = n?.titulo || ""; $("nota-texto").value = n?.texto || "";
+    $("nota-editor").classList.remove("oculto");
+    (n ? $("nota-texto") : $("nota-titulo")).focus();
+  }
+  async guardarNota() {
+    try {
+      const antes = new Set(this.notas.map((n) => n.id));
+      const r = await this.api.anotacoes({ salvar: { id: this.nota, titulo: $("nota-titulo").value, texto: $("nota-texto").value } });
+      this.notas = r.anotacoes;
+      this.sel.notas = this.nota ?? this.notas.find((n) => !antes.has(n.id))?.id;
+      this.fecharEditor(); this.som.tocar("escrever", 0.9); this.montar();
+    } catch (e) { this.avisar(e.message); }
+  }
+
+  abaNotas(esq, dir) {
+    this.titulo(esq, "Minhas anotações", `${this.notas.length} de 100`);
+    this.botao(esq, "＋ Nova anotação", () => this.abrirEditor(), "principal");
+    const itens = this.notas.map((n) => ({ id: n.id, titulo: esc(n.titulo), sub: esc(n.data), ico: "📝" })).reverse();
+    const id = this.escolha(itens);
+    this.linhas(esq, itens, id, "Este espaço é todo seu: planos, dicas, lugares para voltar...");
+    const n = this.notas.find((x) => x.id === id);
+    if (!n) { dir.innerHTML = `<div class="rabisco">📝</div>`; return; }
+    this.titulo(dir, esc(n.titulo), esc(n.data));
+    const cx = document.createElement("div");
+    cx.className = "corpo nota"; cx.textContent = n.texto;
+    const pe = document.createElement("div");
+    pe.className = "pe";
+    this.botao(pe, "Editar", () => this.abrirEditor(n));
+    const ap = this.botao(pe, "Apagar", async () => {
+      if (!ap.dataset.certeza) { ap.dataset.certeza = 1; ap.textContent = "Apagar mesmo?"; return; }
+      try { this.notas = (await this.api.anotacoes({ apagar: n.id })).anotacoes; this.som.tocar("pagina", 0.7); this.montar(); } catch (e) { this.avisar(e.message); }
+    });
+    dir.append(cx, pe);
+  }
+}

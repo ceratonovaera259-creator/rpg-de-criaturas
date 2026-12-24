@@ -24,13 +24,13 @@ const copia = (o) => JSON.parse(JSON.stringify(o));
 export class Motor {
   static async carregar(base = "") {
     const ler = async (nome) => (await fetch(`${base}dados/${nome}${nome === "versao.json" ? `?t=${Date.now()}` : ""}`, { cache: "no-cache" })).json();
-    const [criaturas, golpes, tipos, mapa, versao, missoes] = await Promise.all(
-      ["criaturas.json", "golpes.json", "tipos.json", "mapa.json", "versao.json", "missoes.json"].map(ler));
-    return new Motor({ criaturas, golpes, tipos, mapa, versao, missoes });
+    const [criaturas, golpes, tipos, mapa, versao, missoes, diario] = await Promise.all(
+      ["criaturas.json", "golpes.json", "tipos.json", "mapa.json", "versao.json", "missoes.json", "diario.json"].map(ler));
+    return new Motor({ criaturas, golpes, tipos, mapa, versao, missoes, diario });
   }
 
   constructor(d) {
-    this.C = d.criaturas; this.G = d.golpes; this.T = d.tipos; this.M = d.mapa; this.V = d.versao; this.MS = d.missoes;
+    this.C = d.criaturas; this.G = d.golpes; this.T = d.tipos; this.M = d.mapa; this.V = d.versao; this.MS = d.missoes; this.DI = d.diario;
     try { this.estado = JSON.parse(localStorage.getItem(CHAVE_SAVE)); } catch { this.estado = null; }
     if (this.estado) { this.preparar(); this.ajustarAoMapa(); }
   }
@@ -53,7 +53,7 @@ export class Motor {
       this.salvar();
     }
   }
-  salvar() { localStorage.setItem(CHAVE_SAVE, JSON.stringify(this.estado)); }
+  salvar() { this.escreverPaginas(); localStorage.setItem(CHAVE_SAVE, JSON.stringify(this.estado)); }
 
   // ---------- Criaturas ----------
   nome(c) { return this.C[c.especie].nome; }
@@ -132,7 +132,7 @@ export class Motor {
 
   // ---------- Rotas (as mesmas do servidor) ----------
   rota_dados() {
-    return copia({ criaturas: this.C, golpes: this.G, tipos: this.T, mapa: this.M, iniciais: INICIAIS, missoes: this.MS, versao: this.V.versao });
+    return copia({ criaturas: this.C, golpes: this.G, tipos: this.T, mapa: this.M, iniciais: INICIAIS, missoes: this.MS, diario: this.DI, versao: this.V.versao });
   }
   rota_versao() { return copia(this.V); }
   rota_estado() { return { estado: this.publico() }; }
@@ -162,6 +162,7 @@ export class Motor {
         if (!eventos.includes("Suas criaturas foram totalmente curadas!")) eventos.push("Suas criaturas foram totalmente curadas!");
       }
       eventos.push(...this.contarVisita());
+      this.marcarLugar();
     }
     if (!andou) return { estado: this.publico(), eventos, moveu: false };
     const visita = this.contarPassos(andou);
@@ -246,12 +247,49 @@ export class Motor {
   preparar() {
     const e = this.estado;
     e.missoes ??= {}; e.itens ??= {}; e.yanjiro ??= { xp: 0 }; e.conversas ??= {};
+    if (!e.lugares) { // saves antigos: quem já fez missão numa vila já esteve lá e no bioma em volta
+      e.lugares = [];
+      for (const m of this.MS.missoes) if (e.missoes[m.id]) this.marcarLugar(this.MS.npcs[m.npc]);
+    }
+    e.paginas ??= []; e.anotacoes ??= [];
+    this.marcarLugar(); this.escreverPaginas();
+  }
+  marcarLugar(j = this.estado.jogador) {
+    const e = this.estado;
+    for (const r of this.M.regioes)
+      if (!e.lugares.includes(r.nome) && ((j.x - r.x) / r.rx) ** 2 + ((j.y - r.y) / r.ry) ** 2 < 1) e.lugares.push(r.nome);
+  }
+  escreverPaginas() { // o Yanjiro escreve sozinho: lugar novo, missão concluída ou nível
+    const e = this.estado;
+    for (const { id, quando: q } of this.DI.paginas) {
+      if (!e.paginas.includes(id) && (q.inicio || e.lugares.includes(q.lugar) || (q.missao && e.missoes[q.missao]?.estado === "concluida")
+        || (q.nivel && this.nivelYanjiro(e.yanjiro.xp) >= q.nivel))) e.paginas.push(id);
+    }
+  }
+  rota_anotacoes(req) { // {} lista · {salvar: {id?, titulo, texto}} · {apagar: id}
+    this.exigirJogo();
+    const e = this.estado, s = req.salvar;
+    if ("apagar" in req) e.anotacoes = e.anotacoes.filter((a) => a.id !== req.apagar);
+    else if ("salvar" in req) {
+      if (typeof s?.titulo !== "string" || typeof s.texto !== "string") throw new ErroJogo("Anotação inválida.");
+      const titulo = s.titulo.trim().slice(0, 60), texto = s.texto.trim().slice(0, 3000);
+      if (!titulo && !texto) throw new ErroJogo("Escreva alguma coisa antes de guardar.");
+      let a = e.anotacoes.find((x) => x.id === s.id);
+      if (!a) {
+        if (e.anotacoes.length >= 100) throw new ErroJogo("O diário está cheio! Apague uma anotação antiga primeiro.");
+        a = { id: Math.max(0, ...e.anotacoes.map((x) => x.id)) + 1 };
+        e.anotacoes.push(a);
+      }
+      Object.assign(a, { titulo: titulo || "Sem título", texto, data: new Date().toLocaleDateString("pt-BR") });
+    }
+    if (Object.keys(req).length) this.salvar();
+    return { anotacoes: copia(e.anotacoes) };
   }
   nivelYanjiro(xp) { return Math.floor(Math.sqrt(xp / 30)) + 1; }
   xpDoNivel(n) { return 30 * (n - 1) ** 2; }
   publicoMissoes() {
     const e = this.estado, xp = e.yanjiro.xp, n = this.nivelYanjiro(xp);
-    return { missoes: e.missoes, itens: e.itens, yanjiro: { xp, nivel: n, xp_nivel: this.xpDoNivel(n), xp_proximo: this.xpDoNivel(n + 1) } };
+    return { missoes: e.missoes, itens: e.itens, paginas: e.paginas, yanjiro: { xp, nivel: n, xp_nivel: this.xpDoNivel(n), xp_proximo: this.xpDoNivel(n + 1) } };
   }
   nomeAlvo(alvo) {
     return this.MS.alvos[alvo] || this.C[alvo]?.nome || alvo;
