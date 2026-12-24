@@ -42,6 +42,8 @@ export class Som {
   constructor() {
     this.ctx = null;
     this.mudo = localStorage.getItem("rpg-mudo") === "1";
+    this.vol = { geral: 1, natureza: 1, efeitos: 1 }; // escolhidos nas configurações (0 a 1)
+    try { Object.assign(this.vol, JSON.parse(localStorage.getItem("rpg-volumes"))); } catch {}
     this.abafado = false;
     this.relogio = 0;
   }
@@ -58,11 +60,13 @@ export class Som {
     const comp = ctx.createDynamicsCompressor();
     comp.connect(ctx.destination);
     this.mestre = ctx.createGain();
-    this.mestre.gain.value = this.mudo ? 0 : 0.8;
+    this.mestre.gain.value = this.mudo ? 0 : 0.8 * this.vol.geral;
     this.mestre.connect(comp);
     this.amb = ctx.createGain();
+    this.amb.gain.value = this.vol.natureza;
     this.amb.connect(this.mestre);
     this.efeitos = ctx.createGain();
+    this.efeitos.gain.value = this.vol.efeitos;
     this.efeitos.connect(this.mestre);
     this.branco = this.criarRuido(false);
     this.marrom = this.criarRuido(true);
@@ -72,16 +76,28 @@ export class Som {
   alternarMudo() {
     this.mudo = !this.mudo;
     localStorage.setItem("rpg-mudo", this.mudo ? "1" : "0");
-    if (this.ctx) this.mestre.gain.setTargetAtTime(this.mudo ? 0 : 0.8, this.ctx.currentTime, 0.1);
+    if (this.ctx) this.mestre.gain.setTargetAtTime(this.mudo ? 0 : 0.8 * this.vol.geral, this.ctx.currentTime, 0.1);
     return this.mudo;
+  }
+
+  volume(nome, v) { // "geral", "natureza" ou "efeitos"
+    this.vol[nome] = v;
+    localStorage.setItem("rpg-volumes", JSON.stringify(this.vol));
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (nome === "geral") this.mestre.gain.setTargetAtTime(this.mudo ? 0 : 0.8 * v, t, 0.05);
+    else this.nivelar(0.05);
+  }
+  nivelar(tempo) {
+    const t = this.ctx.currentTime;
+    this.amb.gain.setTargetAtTime(this.vol.natureza * (this.abafado ? 0.2 : 1), t, tempo);
+    this.efeitos.gain.setTargetAtTime(this.vol.efeitos * (this.abafado ? 0.15 : 1), t, tempo);
   }
 
   abafar(sim) { // durante a batalha o mundo fica baixinho
     if (!this.ctx || sim === this.abafado) return;
     this.abafado = sim;
-    const t = this.ctx.currentTime;
-    this.amb.gain.setTargetAtTime(sim ? 0.2 : 1, t, 0.4);
-    this.efeitos.gain.setTargetAtTime(sim ? 0.15 : 1, t, 0.4);
+    this.nivelar(0.4);
   }
 
   // Eco de lugar enorme (a bolsa por dentro): devolve um destino que toca o som seco e o eco dele

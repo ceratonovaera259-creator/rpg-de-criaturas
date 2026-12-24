@@ -12,8 +12,12 @@ import { Diario } from "./diario.js";
 import { FichaCriatura } from "./ficha.js";
 import { guardarFoto } from "./fotos.js";
 import { spriteCriatura } from "./sprites.js";
+import { Inicio } from "./inicio.js";
 
 const $ = (id) => document.getElementById(id);
+const som = new Som();
+const inicio = new Inicio(som);
+if (document.documentElement.classList.contains("com-inicio")) await inicio.esperarComecar(); // PC: capa e menu primeiro
 { // o mundo é grande: avisa enquanto o chão é pintado
   const c = $("tela").getContext("2d");
   c.fillStyle = "#1e1a2b"; c.fillRect(0, 0, 960, 720);
@@ -22,12 +26,15 @@ const $ = (id) => document.getElementById(id);
   c.textAlign = "left"; // o mapa desenha as placas alinhadas pela esquerda
   await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
 }
+await inicio.passo(0.12, "Acordando as criaturas...");
 const D = await api.dados();
-const som = new Som();
+await inicio.passo(0.35, "Desenhando montanhas, desertos e florestas...");
 const mapa = new Mapa($("tela"), D.mapa);
 mapa.sobretudo = localStorage.getItem("rpg-sobretudo") === "1"; // só visual, fica lembrado
+await inicio.passo(0.7, "Soltando os bichos pelo mundo...");
 mapa.ambiente = new Ambiente(mapa, som, D.criaturas);
 const batalha = new TelaBatalha(D, (novo) => aplicarEstado(novo));
+await inicio.passo(0.85, "Chamando os moradores das vilas...");
 const moradores = new Moradores(mapa, D.missoes);
 mapa.ambiente.moradores = moradores;
 // Beta 4.0: primeira pessoa (tecla V). Cada tile novo vira um passo, igual ao andar normal.
@@ -246,6 +253,7 @@ async function iniciarEncontro(b) {
 }
 
 addEventListener("pointerdown", () => som.iniciar());
+inicio.aoMudarSom = atualizarHud;
 
 function alternarSom() {
   som.iniciar();
@@ -370,6 +378,9 @@ addEventListener("keydown", (e) => {
     bolsa.fechar();
   } else if (e.key === "Escape" && menuAberto) {
     fecharTime();
+  } else if (e.key === "Escape" && !e.repeat && !modoToque && estado && !batalha.ativa && $("atualizacao").classList.contains("oculto")) {
+    pararDirecoes();
+    inicio.pausar();
   }
 });
 addEventListener("keyup", (e) => {
@@ -704,7 +715,8 @@ let anterior = performance.now();
 function quadro(agora) {
   const dt = Math.max(0, Math.min(0.05, (agora - anterior) / 1000)); // o 1º quadro pode vir "antes" do relógio
   anterior = agora;
-  const semControle = !estado || naCapa || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
+  const semControle = !estado || naCapa || inicio.naCapa || inicio.aberto || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
+  mapa.ocupado = () => semControle || menuAberto || ocupado; // com algo aberto, o Yanjiro não começa animação
   if (fp.ativa) fp.quadro(dt, agora / 1000, !semControle && !menuAberto && !ocupado && !estado?.batalha);
   else mapa.desenhar(dt, agora / 1000);
   if (visitaEsperando && !semControle && !menuAberto && !ocupado && !enviando && !pendentes.length && !estado.batalha) {
@@ -712,7 +724,7 @@ function quadro(agora) {
     visitaEsperando = null;
     chegarVisita(v);
   }
-  som.abafar(batalha.ativa || menuAberto || bolsa.aberta || diario.aberto);
+  som.abafar(inicio.naCapa || inicio.pausado || batalha.ativa || menuAberto || bolsa.aberta || diario.aberto);
   if (batalhaAntes && !batalha.ativa) fimBatalha = agora;
   batalhaAntes = batalha.ativa;
   vigiarRegiao(agora);
@@ -723,3 +735,4 @@ function quadro(agora) {
   requestAnimationFrame(quadro);
 }
 requestAnimationFrame(quadro);
+await inicio.abrirJogo(); // PC: a tela de geração dá lugar ao jogo

@@ -1,10 +1,9 @@
 {
- "versao": "4.3",
+ "versao": "4.4",
  "novidades": [
-  "CÂMERA: as fotos agora ficam guardadas de verdade! No PC, na pasta de fotos. No celular, na galeria (precisa instalar o app novo, versão 1.2).",
-  "BOLSA DIMENSIONAL refeita: a rachadura estoura em cacos de vidro, o espaço lá dentro é novo e os sons também.",
-  "TIME: clique numa criatura para abrir a ficha dela, com atributos, golpes, pontos fortes e fracos, evolução e onde vive.",
-  "DIÁRIO virou um livro: missões pendentes, a desbloquear e concluídas, informações dos itens e as páginas que o Yanjiro escreve sozinho.",
-  "ANOTAÇÕES: agora você também pode escrever o que quiser no diário."
+  "YANJIRO redesenhado: cabelo, rosto, músculos, calça e acessórios bem mais detalhados, e um jeito de andar mais suave.",
+  "PARADO ele ganhou vida: respira, o cabelo balança e, de vez em quando, solta chamas ou tira o diário do bolso para ler.",
+  "NO PC: capa nova animada, com menu, configurações de som e tela, créditos e a tela de geração do mundo.",
+  "NO PC: aperte Esc no meio do jogo para pausar."
  ]
 }

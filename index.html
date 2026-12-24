@@ -23,7 +23,32 @@
     <img src="img/capa.webp" alt="RPG de Criaturas" draggable="false">
     <span id="capa-toque">Carregando...</span>
   </div>
-  <script>if (window.RPG_LOCAL || matchMedia("(pointer: coarse)").matches) document.documentElement.classList.add("com-capa");</script>
+  <!-- Tela inicial do PC (js/inicio.js): a capa em camadas, o menu e a geração do mundo -->
+  <div id="inicio">
+    <div id="inicio-cena"></div>
+    <div id="inicio-lado">
+      <h1><img src="img/pc-titulo.webp" alt="RPG de Criaturas" draggable="false"></h1>
+      <nav id="inicio-menu">
+        <button id="inicio-comecar" type="button" class="principal">Começar jogo</button>
+        <button id="inicio-opcoes" type="button">Configurações</button>
+        <button id="inicio-creditos" type="button">Créditos</button>
+      </nav>
+    </div>
+    <footer id="inicio-rodape"><div id="inicio-redes"></div></footer>
+    <div id="gerando" aria-hidden="true">
+      <h2>Gerando o mundo</h2>
+      <div class="trilho-gerando"><div id="gerando-barra"></div></div>
+      <p id="gerando-texto" role="status">Preparando...</p>
+      <p id="gerando-dica"></p>
+    </div>
+  </div>
+  <script>
+    { // celular e tablet: a capa de toque; PC: a tela inicial com menu (os testes, com ?teste, pulam direto pro jogo)
+      const toque = matchMedia("(pointer: coarse)").matches || (window.RPG_LOCAL && /Android|iPhone|iPad/.test(navigator.userAgent));
+      const pula = location.search.includes("teste") && !location.search.includes("capa");
+      if (toque) document.documentElement.classList.add("com-capa"); else if (!pula) document.documentElement.classList.add("com-inicio");
+    }
+  </script>
   <div id="jogo">
     <canvas id="tela" width="960" height="720"></canvas>
 
@@ -171,6 +196,44 @@
       <div id="ficha-info"></div>
     </div>
   </div>
+
+  <!-- Pausa (Esc no jogo), configurações e créditos: js/inicio.js -->
+  <div id="pausa" class="sobre oculto"><div class="cartaz" role="dialog" aria-label="Jogo pausado">
+    <h2>Jogo pausado</h2>
+    <button id="pausa-continuar" type="button" class="principal">Continuar</button>
+    <button id="pausa-opcoes" type="button">Configurações</button>
+    <button id="pausa-creditos" type="button">Créditos</button>
+    <button id="pausa-inicio" type="button">Voltar à tela inicial</button>
+    <p>Seu progresso já está salvo.</p>
+  </div></div>
+  <div id="opcoes" class="sobre oculto"><div class="cartaz largo" role="dialog" aria-label="Configurações">
+    <h2>Configurações</h2>
+    <div class="duas">
+      <section>
+        <h3>Som</h3>
+        <label class="volume">Volume geral<input type="range" min="0" max="100" step="5" data-volume="geral"><output></output></label>
+        <label class="volume">Natureza e ambiente<input type="range" min="0" max="100" step="5" data-volume="natureza"><output></output></label>
+        <label class="volume">Passos e bichos<input type="range" min="0" max="100" step="5" data-volume="efeitos"><output></output></label>
+        <button id="op-som" type="button" class="chave" role="switch">Som do jogo <b></b></button>
+        <h3>Tela</h3>
+        <button id="op-cheia" type="button" class="chave" role="switch">Tela cheia <b></b></button>
+        <button id="op-capa" type="button" class="chave" role="switch">Capa animada <b></b></button>
+      </section>
+      <section>
+        <h3>Controles</h3>
+        <dl class="teclas">
+          <dt>W A S D</dt><dd>andar (ou setas)</dd><dt>E</dt><dd>falar com moradores</dd><dt>F</dt><dd>tirar foto</dd><dt>J</dt><dd>diário</dd>
+          <dt>T</dt><dd>time</dd><dt>B</dt><dd>Bolsa Dimensional</dd><dt>C</dt><dd>sobretudo</dd><dt>V</dt><dd>primeira pessoa</dd><dt>M</dt><dd>ligar ou desligar o som</dd><dt>Esc</dt><dd>fechar ou pausar</dd>
+        </dl>
+      </section>
+    </div>
+    <button type="button" class="painel-voltar principal">Voltar</button>
+  </div></div>
+  <div id="creditos" class="sobre oculto"><div class="cartaz" role="dialog" aria-label="Créditos">
+    <h2>Créditos</h2>
+    <dl id="creditos-lista"></dl>
+    <button type="button" class="painel-voltar principal">Voltar</button>
+  </div></div>
 
   <!-- Escrever uma anotação (fica fora do jogo para o teclado do celular não cobrir) -->
   <div id="nota-editor" class="oculto">

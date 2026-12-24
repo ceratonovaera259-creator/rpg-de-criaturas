@@ -7,7 +7,7 @@
 // 3. A cada quadro, desenhamos por cima só o que se mexe (grama balançando, água,
 //    lava, brilhos) e os objetos altos (árvores, rochas, casas) na ordem certa
 //    de profundidade em relação ao personagem.
-import { desenharPersonagem } from "./personagem.js";
+import { desenharPersonagem, Ocioso } from "./personagem.js";
 import { criarArvores, MUSGO, RAIZ } from "./arvores.js";
 import { criarConstrucoes } from "./construcoes.js";
 import { luz } from "./dia.js";
@@ -1753,12 +1753,13 @@ export class Mapa {
     const ctx = this.ctx;
     const px = Math.round((this.vis.x * T) / ESC) * ESC, py = Math.round((this.vis.y * T) / ESC) * ESC;
     const dist = Math.abs(this.vis.x - this.pos.x) + Math.abs(this.vis.y - this.pos.y);
-    // Durante o passo: primeira metade com o pé na frente, segunda metade parado.
-    // Os passos alternam o pé (passoA/passoB).
-    let pose = "parado";
-    if (dist > 0.5) pose = this.passos % 2 ? "passoA" : "passoB";
-    const piscando = dist < 0.01 && t % 3.5 < 0.13;
-    desenharPersonagem(ctx, px, py, this.dir, pose, piscando, ESC, this.sobretudo);
+    // Um ciclo de andar = 2 passos (um pé de cada vez), acompanhando o quanto ele já andou do quadradinho
+    const anda = dist > 0.01, falta = Math.min(1, Math.max(Math.abs(this.vis.x - this.pos.x), Math.abs(this.vis.y - this.pos.y)));
+    const passo = anda ? (((this.passos % 2) + 1 - falta) / 2) % 1 : null;
+    this.ocioso ??= new Ocioso();
+    this.ocioso.passar(Math.max(0, Math.min(0.1, t - (this.tOcioso ?? t))), !anda && !this.ocupado?.());
+    this.tOcioso = t;
+    desenharPersonagem(ctx, px, py, { dir: this.dir, passo, t, piscando: !anda && t % 3.5 < 0.13, sobretudo: this.sobretudo, ocioso: this.ocioso, escala: ESC });
 
     // Grama alta cobre os pés
     const tile = this.tile(this.pos.x, this.pos.y);
