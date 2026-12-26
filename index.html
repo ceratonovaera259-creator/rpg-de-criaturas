@@ -25,6 +25,7 @@
       <h1><img src="img/pc-titulo.webp" alt="RPG de Criaturas" draggable="false"></h1>
       <nav id="inicio-menu">
         <button id="inicio-comecar" type="button" class="principal">Começar jogo</button>
+        <button id="inicio-personagens" type="button">Personagens</button>
         <button id="inicio-opcoes" type="button">Configurações</button>
         <button id="inicio-creditos" type="button">Créditos</button>
       </nav>
@@ -50,7 +51,7 @@
 
     <div id="hud" class="oculto">
       <span id="hud-terreno"></span>
-      <span class="dica"><span class="so-teclado">WASD andar · E falar · F foto · J diário · T time · B bolsa · C casaco · M som · V visão</span><span class="so-toque">Beta 4.0</span></span>
+      <span class="dica"><span class="so-teclado">WASD · E fala · F foto · J diário · T time · B bolsa · C casaco · P herói · M som · V visão</span><span class="so-toque">Beta 5.0</span></span>
       <span id="hud-som"></span>
     </div>
     <!-- Barras do Yanjiro (Beta 1.0: só o visual, ainda não descem) -->
@@ -59,7 +60,7 @@
       <div class="barra-jog fome"><span class="icone">🍖</span><span class="rotulo">Fome</span><div class="trilho"><div class="cheio"></div></div></div>
       <div class="barra-jog sede"><span class="icone">💧</span><span class="rotulo">Sede</span><div class="trilho"><div class="cheio"></div></div></div>
       <div class="barra-jog stamina"><span class="icone">⚡</span><span class="rotulo">Stamina</span><div class="trilho"><div class="cheio"></div></div></div>
-      <div id="nivel-yanjiro">⭐ Yanjiro Nv <b>1</b><div class="trilho-xp"><div class="cheio-xp"></div></div></div>
+      <div id="nivel-yanjiro">⭐ <span>Yanjiro</span> Nv <b>1</b><div class="trilho-xp"><div class="cheio-xp"></div></div></div>
     </div>
     <div id="faixa-regiao" class="oculto"></div>
     <div id="flash" class="oculto"></div>
@@ -197,6 +198,7 @@
   <div id="pausa" class="sobre oculto"><div class="cartaz" role="dialog" aria-label="Jogo pausado">
     <h2>Jogo pausado</h2>
     <button id="pausa-continuar" type="button" class="principal">Continuar</button>
+    <button id="pausa-personagens" type="button">Personagens</button>
     <button id="pausa-opcoes" type="button">Configurações</button>
     <button id="pausa-creditos" type="button">Créditos</button>
     <button id="pausa-inicio" type="button">Voltar à tela inicial</button>
@@ -219,15 +221,33 @@
         <h3>Controles</h3>
         <dl class="teclas so-teclado">
           <dt>W A S D</dt><dd>andar (ou setas)</dd><dt>E</dt><dd>falar com moradores</dd><dt>F</dt><dd>tirar foto</dd><dt>J</dt><dd>diário</dd>
-          <dt>T</dt><dd>time</dd><dt>B</dt><dd>Bolsa Dimensional</dd><dt>C</dt><dd>sobretudo</dd><dt>V</dt><dd>primeira pessoa</dd><dt>M</dt><dd>ligar ou desligar o som</dd><dt>Esc</dt><dd>fechar ou pausar</dd>
+          <dt>T</dt><dd>time</dd><dt>B</dt><dd>Bolsa Dimensional</dd><dt>C</dt><dd>sobretudo</dd><dt>P</dt><dd>trocar de personagem</dd><dt>V</dt><dd>primeira pessoa</dd><dt>M</dt><dd>ligar ou desligar o som</dd><dt>Esc</dt><dd>fechar ou pausar</dd>
         </dl>
         <dl class="teclas so-toque">
           <dt>Bolinha</dt><dd>segure e arraste para andar</dd><dt>E</dt><dd>falar com moradores</dd><dt>📷</dt><dd>tirar foto</dd><dt>J</dt><dd>diário</dd>
-          <dt>T</dt><dd>time</dd><dt>B</dt><dd>Bolsa Dimensional</dd><dt>C</dt><dd>sobretudo</dd><dt>M</dt><dd>ligar ou desligar o som</dd><dt>Voltar</dt><dd>fecha o que estiver aberto</dd>
+          <dt>T</dt><dd>time</dd><dt>B</dt><dd>Bolsa Dimensional</dd><dt>C</dt><dd>sobretudo</dd><dt>P</dt><dd>trocar de personagem</dd><dt>M</dt><dd>ligar ou desligar o som</dd><dt>Voltar</dt><dd>fecha o que estiver aberto</dd>
         </dl>
       </section>
     </div>
     <button type="button" class="painel-voltar principal">Voltar</button>
+  </div></div>
+  <!-- Escolha do personagem (js/escolha.js) -->
+  <div id="personagens" class="sobre oculto"><div class="cartaz" role="dialog" aria-label="Escolher personagem">
+    <h2>Escolha o personagem</h2>
+    <div id="herois-lista"></div>
+    <div class="heroi-corpo">
+      <div class="heroi-palco"><canvas id="heroi-palco" width="250" height="216"></canvas>
+        <button id="heroi-esq" type="button" aria-label="Girar para a esquerda">‹</button><button id="heroi-roupa" type="button"></button><button id="heroi-dir" type="button" aria-label="Girar para a direita">›</button></div>
+      <div class="heroi-ficha">
+        <h3 id="heroi-nome"></h3>
+        <p id="heroi-jeito"></p>
+        <dl id="heroi-dados"></dl>
+        <h4>Animações dele parado</h4>
+        <div id="heroi-animacoes"></div>
+        <button id="heroi-usar" type="button" class="principal"></button>
+      </div>
+    </div>
+    <button type="button" class="painel-voltar">Voltar</button>
   </div></div>
   <div id="creditos" class="sobre oculto"><div class="cartaz" role="dialog" aria-label="Créditos">
     <h2>Créditos</h2>
@@ -256,6 +276,7 @@
       <button id="bt-falar" type="button" class="extra">E<small>falar</small></button>
       <button id="bt-foto" type="button" class="extra oculto">📷<small>foto</small></button>
       <button id="bt-diario" type="button" class="extra">J<small>diário</small></button>
+      <button id="bt-personagem" type="button" class="extra">P<small>trocar</small></button>
       <!-- Parte 9: a primeira pessoa por enquanto é só no PC (no celular ainda pesa); o botão volta depois -->
       <button id="bt-visao" type="button" class="extra oculto">V<small>visão</small></button>
     </div>

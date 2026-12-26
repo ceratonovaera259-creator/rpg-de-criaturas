@@ -2,6 +2,7 @@
 // No PC, Esc no meio do jogo abre o menu de pausa, com as mesmas configurações.
 // As imagens (img/pc-*.webp) são feitas por ferramentas/gerar_capa.py.
 import { CREDITOS, REDES } from "./creditos.js";
+import { EscolhaPersonagem } from "./escolha.js";
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -13,18 +14,20 @@ const DICAS = TOQUE ? [
   "Toque no botão da câmera para tirar uma foto do que está na tela.",
   "Toque no J para abrir o diário. Lá você também pode escrever suas anotações.",
   "Toque no B para abrir a Bolsa Dimensional.",
-  "Toque no C para o Yanjiro vestir ou tirar o sobretudo.",
+  "Toque no P para trocar de personagem.",
+  "Toque no C para vestir ou tirar o sobretudo.",
   "Toque no T e escolha uma criatura para ver tudo sobre ela.",
-  "Fique parado um pouco e observe o que o Yanjiro faz.",
+  "Fique parado um pouco e observe o que o seu personagem faz.",
 ] : [
   "Aperte E perto de um morador para conversar e pegar missões.",
   "Aperte F para tirar uma foto. Ela fica guardada na sua pasta de fotos.",
   "Aperte J para abrir o diário. Lá você também pode escrever suas anotações.",
   "Aperte B para abrir a Bolsa Dimensional.",
-  "Aperte V para ver o mundo com os olhos do Yanjiro.",
-  "Aperte C para o Yanjiro vestir ou tirar o sobretudo.",
+  "Aperte V para ver o mundo com os olhos do personagem.",
+  "Aperte P para trocar de personagem.",
+  "Aperte C para vestir ou tirar o sobretudo.",
   "Aperte T e clique numa criatura para ver tudo sobre ela.",
-  "Fique parado um pouco e observe o que o Yanjiro faz.",
+  "Fique parado um pouco e observe o que o seu personagem faz.",
 ];
 const ICONES = {
   Instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.2" cy="6.8" r="1" class="cheio"/>',
@@ -35,7 +38,8 @@ const ICONES = {
 export class Inicio {
   constructor(som) {
     this.som = som;
-    this.painel = null; // "opcoes" | "creditos" | null
+    this.painel = null; // "opcoes" | "creditos" | "personagens" | null
+    this.escolha = new EscolhaPersonagem(som);
     this.pausado = false;
     this.naCapa = false;
     this.parado = localStorage.getItem("rpg-capa-parada") === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -45,6 +49,7 @@ export class Inicio {
       if (!this.aberto && !this.naCapa) return;
       e.stopImmediatePropagation();
       if (e.key === "Escape") { e.preventDefault(); if (this.painel) this.fecharPainel(); else if (this.pausado) this.continuar(); return; }
+      if (this.painel === "personagens" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); return this.escolha.vizinho(e.key === "ArrowLeft" ? -1 : 1); }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       const onde = this.painel ? $(this.painel) : this.pausado ? $("pausa") : $("inicio-menu");
       const l = [...onde.querySelectorAll("button, input")].filter((b) => b.offsetParent), i = l.indexOf(document.activeElement);
@@ -74,6 +79,7 @@ export class Inicio {
     this.mouse = { x: 0, y: 0, vx: 0, vy: 0 };
     const mover = (e) => { this.mouse.x = (e.clientX / innerWidth) * 2 - 1; this.mouse.y = (e.clientY / innerHeight) * 2 - 1; };
     if (!TOQUE) addEventListener("pointermove", mover); // no celular a cena passeia sozinha
+    $("inicio-personagens").onclick = () => this.abrirPainel("personagens");
     $("inicio-opcoes").onclick = () => this.abrirPainel("opcoes");
     $("inicio-creditos").onclick = () => this.abrirPainel("creditos");
     await Promise.allSettled([this.folha, ...this.camadas.map((c) => c.el).filter((e) => e.decode)].map((i) => i.decode())); // aparece tudo junto
@@ -174,6 +180,7 @@ export class Inicio {
     $("creditos-lista").replaceChildren(...CREDITOS.flatMap(([o, quem]) => [Object.assign(document.createElement("dt"), { textContent: o }), Object.assign(document.createElement("dd"), { textContent: quem })]));
     for (const b of document.querySelectorAll(".painel-voltar")) b.onclick = () => this.fecharPainel();
     $("pausa-continuar").onclick = () => this.continuar();
+    $("pausa-personagens").onclick = () => this.abrirPainel("personagens");
     $("pausa-opcoes").onclick = () => this.abrirPainel("opcoes");
     $("pausa-creditos").onclick = () => this.abrirPainel("creditos");
     $("pausa-inicio").onclick = () => location.reload(); // o progresso é salvo a cada passo
@@ -187,6 +194,7 @@ export class Inicio {
     this.painel = nome;
     this.atualizar();
     $(nome).classList.remove("oculto");
+    if (nome === "personagens") return this.escolha.abrir();
     $(nome).querySelector("input, .painel-voltar").focus({ preventScroll: true });
   }
   // botão voltar do celular: devolve true se tinha algo do menu para fechar
@@ -197,6 +205,7 @@ export class Inicio {
   }
   fecharPainel() {
     $(this.painel).classList.add("oculto");
+    if (this.painel === "personagens") this.escolha.fechar();
     this.painel = null;
     this.antes?.focus?.();
   }

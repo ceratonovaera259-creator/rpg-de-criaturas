@@ -7,7 +7,7 @@
 // 3. A cada quadro, desenhamos por cima só o que se mexe (grama balançando, água,
 //    lava, brilhos) e os objetos altos (árvores, rochas, casas) na ordem certa
 //    de profundidade em relação ao personagem.
-import { desenharPersonagem, Ocioso } from "./personagem.js";
+import { desenharPersonagem, Ocioso } from "./personagem.js"; // this.heroi: quem o jogador escolheu (herois.js)
 import { criarArvores, MUSGO, RAIZ } from "./arvores.js";
 import { criarConstrucoes } from "./construcoes.js";
 import { luz } from "./dia.js";
@@ -1757,9 +1757,10 @@ export class Mapa {
     const anda = dist > 0.01, falta = Math.min(1, Math.max(Math.abs(this.vis.x - this.pos.x), Math.abs(this.vis.y - this.pos.y)));
     const passo = anda ? (((this.passos % 2) + 1 - falta) / 2) % 1 : null;
     this.ocioso ??= new Ocioso();
+    this.ocioso.trocar(this.heroi); // cada personagem tem as próprias animações
     this.ocioso.passar(Math.max(0, Math.min(0.1, t - (this.tOcioso ?? t))), !anda && !this.ocupado?.());
     this.tOcioso = t;
-    desenharPersonagem(ctx, px, py, { dir: this.dir, passo, t, piscando: !anda && t % 3.5 < 0.13, sobretudo: this.sobretudo, ocioso: this.ocioso, escala: ESC });
+    desenharPersonagem(ctx, px, py, { heroi: this.heroi, chao: this.tile(this.pos.x, this.pos.y), dir: this.dir, passo, t, piscando: !anda && t % 3.5 < 0.13, sobretudo: this.sobretudo, ocioso: this.ocioso, escala: ESC });
 
     // Grama alta cobre os pés
     const tile = this.tile(this.pos.x, this.pos.y);

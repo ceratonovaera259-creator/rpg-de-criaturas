@@ -13,6 +13,8 @@ import { FichaCriatura } from "./ficha.js";
 import { guardarFoto } from "./fotos.js";
 import { spriteCriatura } from "./sprites.js";
 import { Inicio } from "./inicio.js";
+import { heroiEscolhido } from "./escolha.js";
+import { HEROIS } from "./herois.js";
 
 const $ = (id) => document.getElementById(id);
 const som = new Som();
@@ -31,6 +33,7 @@ const D = await api.dados();
 await inicio.passo(0.35, "Desenhando montanhas, desertos e florestas...");
 const mapa = new Mapa($("tela"), D.mapa);
 mapa.sobretudo = localStorage.getItem("rpg-sobretudo") === "1"; // só visual, fica lembrado
+mapa.heroi = heroiEscolhido(); // só visual, fica lembrado
 await inicio.passo(0.7, "Soltando os bichos pelo mundo...");
 mapa.ambiente = new Ambiente(mapa, som, D.criaturas);
 const batalha = new TelaBatalha(D, (novo) => aplicarEstado(novo));
@@ -108,6 +111,7 @@ function atualizarHud() {
   $("hud-som").textContent = som.mudo ? "🔇" : "🔊";
   const y = estado.yanjiro;
   if (y) {
+    $("nivel-yanjiro").querySelector("span").textContent = HEROIS[mapa.heroi].nome;
     $("nivel-yanjiro").querySelector("b").textContent = y.nivel;
     $("nivel-yanjiro").querySelector(".cheio-xp").style.width = `${(100 * (y.xp - y.xp_nivel)) / (y.xp_proximo - y.xp_nivel)}%`;
   }
@@ -254,6 +258,12 @@ async function iniciarEncontro(b) {
 
 addEventListener("pointerdown", () => som.iniciar());
 inicio.aoMudarSom = atualizarHud;
+inicio.escolha.aoEscolher = (id) => { mapa.heroi = id; atualizarHud(); inicio.fecharPainel(); if (inicio.pausado) inicio.continuar(); avisar(`Agora você é o ${HEROIS[id].nome}! (${tecla("P")} para trocar)`); };
+function abrirPersonagens() {
+  if (!estado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.aberto || estado.batalha) return;
+  pararDirecoes();
+  inicio.abrirPainel("personagens");
+}
 
 function alternarSom() {
   som.iniciar();
@@ -264,7 +274,8 @@ function alternarSom() {
 function alternarSobretudo() {
   mapa.sobretudo = !mapa.sobretudo;
   localStorage.setItem("rpg-sobretudo", mapa.sobretudo ? "1" : "0");
-  avisar(mapa.sobretudo ? `Yanjiro vestiu o sobretudo (${tecla("C")} para tirar)` : `Yanjiro tirou o sobretudo (${tecla("C")} para vestir)`);
+  const { nome: quem, roupa } = HEROIS[mapa.heroi];
+  avisar(mapa.sobretudo ? `${quem} vestiu ${roupa.nome} (${tecla("C")} para tirar)` : `${quem} tirou ${roupa.nome} (${tecla("C")} para vestir)`);
 }
 function alternarBolsa() {
   if (!estado || batalha.ativa || menuAberto || conversa || diario.aberto || estado.batalha) return;
@@ -344,6 +355,7 @@ $("bt-sair").onclick = () => { pararDirecoes(); $("sair").classList.remove("ocul
 $("sair-nao").onclick = () => $("sair").classList.add("oculto");
 $("sair-sim").onclick = () => window.AppAndroid?.sair();
 $("bt-sobretudo").onclick = () => { if (!batalha.ativa) alternarSobretudo(); };
+$("bt-personagem").onclick = () => { som.iniciar(); abrirPersonagens(); };
 $("bt-som").onclick = alternarSom;
 addEventListener("keydown", (e) => {
   som.iniciar(); // o navegador só libera o som depois de uma tecla ou clique
@@ -365,6 +377,7 @@ addEventListener("keydown", (e) => {
   if ((e.key === "f" || e.key === "F") && !e.repeat) return tirarFoto();
   if ((e.key === "j" || e.key === "J") && !e.repeat) return alternarDiario();
   if ((e.key === "v" || e.key === "V") && !e.repeat && !menuAberto && !bolsa.aberta && !diario.aberto) return alternarVisao();
+  if ((e.key === "p" || e.key === "P") && !e.repeat) return abrirPersonagens();
   if (e.key === "Escape" && diario.aberto) return diario.fechar();
   const dir = TECLAS[e.key];
   if (dir) {
