@@ -3,6 +3,8 @@
 // As imagens (img/pc-*.webp) são feitas por ferramentas/gerar_capa.py.
 import { CREDITOS, REDES } from "./creditos.js";
 import { EscolhaPersonagem, heroiEscolhido } from "./escolha.js";
+import { Opcoes } from "./opcoes.js";
+import { nomeTecla } from "./ajustes.js";
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -51,11 +53,14 @@ export class Inicio {
     this.pausado = false;
     this.naCapa = false;
     this.parado = localStorage.getItem("rpg-capa-parada") === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.opcoes = new Opcoes(som);
     this.montarPaineis();
     // com um painel ou a pausa abertos, as teclas são do menu e não chegam no jogo
     addEventListener("keydown", (e) => {
       if (!this.aberto && !this.naCapa) return;
       e.stopImmediatePropagation();
+      if (this.painel === "opcoes" && this.opcoes.tecla(e)) return; // escolhendo uma tecla nova
+      if (e.target.tagName === "TEXTAREA" && e.key !== "Escape") return;
       if (e.key === "Escape") { e.preventDefault(); if (this.painel) this.fecharPainel(); else if (this.pausado) this.continuar(); return; }
       if (this.painel === "personagens" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); return this.escolha.vizinho(e.key === "ArrowLeft" ? -1 : 1); }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -100,7 +105,7 @@ export class Inicio {
     this.som.iniciar(); // o navegador só libera o som depois de um clique
     this.desde = performance.now();
     this.dica = Math.floor(Math.random() * DICAS.length);
-    $("gerando-dica").textContent = DICAS[this.dica];
+    $("gerando-dica").textContent = DICAS[this.dica].replace(/^Aperte (\w) /, (_, k) => `Aperte ${nomeTecla(k)} `);
     $("inicio").classList.add("gerando");
     $("gerando").setAttribute("aria-hidden", "false");
     await new Promise((ok) => setTimeout(ok, 420)); // deixa a tela trocar antes do trabalho pesado
@@ -214,6 +219,7 @@ export class Inicio {
   atualizar() {
     const liga = (id, sim) => { $(id).setAttribute("aria-checked", sim); $(id).querySelector("b").textContent = sim ? "Ligado" : "Desligado"; };
     liga("op-som", !this.som.mudo); liga("op-cheia", !!document.fullscreenElement); liga("op-capa", !this.parado);
+    this.opcoes.atualizar();
   }
   abrirPainel(nome) {
     this.antes = document.activeElement;
@@ -221,6 +227,7 @@ export class Inicio {
     this.atualizar();
     $(nome).classList.remove("oculto");
     if (nome === "personagens") return this.escolha.abrir();
+    if (nome === "opcoes") { this.opcoes.irPara("som"); return $("opcoes-abas").firstElementChild.focus({ preventScroll: true }); }
     $(nome).querySelector("input, .painel-voltar").focus({ preventScroll: true });
   }
   // botão voltar do celular: devolve true se tinha algo do menu para fechar

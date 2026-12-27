@@ -11,6 +11,7 @@
 //
 // Coordenadas em pixels de arte do mundo (16 por tile), como no ambiente.js.
 
+import { aj, qual } from "./ajustes.js";
 import { Seres3D } from "./seres3d.js";
 import { Dragoes3D } from "./dragoes3d.js";
 
@@ -315,7 +316,7 @@ function criarFantasma(spr) {
     const c = document.createElement("canvas");
     c.width = spr.w; c.height = spr.h + 3;
     const ctx = c.getContext("2d");
-    ctx.drawImage(img, 0, 0);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(img, 0, 0, spr.w, spr.h);
     ctx.globalCompositeOperation = "source-atop";
     ctx.fillStyle = "rgba(170,225,255,.72)";
     ctx.fillRect(0, 0, c.width, c.height);
@@ -554,7 +555,7 @@ export class Sobrenatural {
     this.aves = this.aves.filter((b) => { b.x += b.vx * dt; b.y += b.vy * dt; b.fase += dt; return !this.longe(b.x, b.y - b.alt, 80); });
     // Planalto das Tempestades: raios caindo (de preferência nas pedras para-raios) e faíscas nos pés
     this.relogioRaio -= dt;
-    if (z === "planalto" && this.relogioRaio <= 0) {
+    if (z === "planalto" && this.relogioRaio <= 0 && aj.tempestade) {
       this.relogioRaio = rnd(2.5, 7);
       let alvo = null;
       if (Math.random() < 0.65) {
@@ -635,12 +636,12 @@ export class Sobrenatural {
         }
       }
     }
-    if (a.pesos.tempestade > 0.15) { // chuva fina e inclinada
+    if (a.pesos.tempestade > 0.15 && aj.tempestade) { // chuva fina e inclinada
       const c = this.m.cam;
       ctx.strokeStyle = `rgba(180,200,230,${(0.35 * Math.min(1, a.pesos.tempestade * 1.5)).toFixed(2)})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      for (let i = 0; i < 90; i++) {
+      for (let i = 0; i < 90 * qual().part; i++) {
         const sx = (hash(i, 1, 400) * c.w + t * 60 + hash(i, 2, 400) * 40) % c.w, sy = (hash(i, 3, 400) * c.h + t * 260 * (0.8 + hash(i, 4, 400) * 0.4)) % c.h;
         const X = (c.x + sx) * 3, Y = (c.y + sy) * 3;
         ctx.moveTo(X, Y); ctx.lineTo(X - 6, Y + 18);

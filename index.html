@@ -51,7 +51,7 @@
 
     <div id="hud" class="oculto">
       <span id="hud-terreno"></span>
-      <span class="dica"><span class="so-teclado">WASD · E fala · F foto · J diário · T time · B bolsa · C casaco · P herói · M som · V visão</span><span class="so-toque">Beta 5.0</span></span>
+      <span class="dica"><span class="so-teclado" id="hud-teclas"></span><span class="so-toque">Beta 6.1</span></span>
       <span id="hud-som"></span>
     </div>
     <!-- Barras do Yanjiro (Beta 1.0: só o visual, ainda não descem) -->
@@ -206,29 +206,67 @@
   </div></div>
   <div id="opcoes" class="sobre oculto"><div class="cartaz largo" role="dialog" aria-label="Configurações">
     <h2>Configurações</h2>
-    <div class="duas">
-      <section>
-        <h3>Som</h3>
-        <label class="volume">Volume geral<input type="range" min="0" max="100" step="5" data-volume="geral"><output></output></label>
-        <label class="volume">Natureza e ambiente<input type="range" min="0" max="100" step="5" data-volume="natureza"><output></output></label>
-        <label class="volume">Passos e bichos<input type="range" min="0" max="100" step="5" data-volume="efeitos"><output></output></label>
-        <button id="op-som" type="button" class="chave" role="switch">Som do jogo <b></b></button>
+    <div id="opcoes-abas"><button type="button" data-op="som">Som</button><button type="button" data-op="imagem">Imagem</button><button type="button" data-op="controles">Controles</button><button type="button" data-op="progresso">Progresso</button></div>
+    <section data-op="som">
+      <label class="volume">Volume geral<input type="range" min="0" max="100" step="5" data-volume="geral"><output></output></label>
+      <label class="volume">Natureza e ambiente<input type="range" min="0" max="100" step="5" data-volume="natureza"><output></output></label>
+      <label class="volume">Passos e bichos<input type="range" min="0" max="100" step="5" data-volume="efeitos"><output></output></label>
+      <button id="op-som" type="button" class="chave" role="switch">Som do jogo <b></b></button>
+    </section>
+    <section data-op="imagem" class="duas">
+      <div>
+        <h3>Qualidade da imagem</h3>
+        <div id="op-qualidade" class="escolhas" role="group" aria-label="Qualidade da imagem"></div>
+        <p>Se o jogo pesar no seu aparelho, use Média ou Baixa: menos partículas e menos esforço.</p>
+        <h3>Tamanho das letras</h3>
+        <div id="op-letra" class="escolhas" role="group" aria-label="Tamanho das letras"></div>
+        <p class="amostra">Assim ficam as conversas do jogo.</p>
+      </div>
+      <div>
+        <h3>Clima</h3>
+        <button id="op-nevoa" type="button" class="chave" role="switch">Névoa <b></b></button>
+        <button id="op-tempestade" type="button" class="chave" role="switch">Tempestades e raios <b></b></button>
+        <button id="op-tremor" type="button" class="chave" role="switch">Tremor da tela <b></b></button>
         <h3>Tela</h3>
         <button id="op-cheia" type="button" class="chave" role="switch">Tela cheia <b></b></button>
         <button id="op-capa" type="button" class="chave" role="switch">Capa animada <b></b></button>
-      </section>
-      <section>
-        <h3>Controles</h3>
-        <dl class="teclas so-teclado">
-          <dt>W A S D</dt><dd>andar (ou setas)</dd><dt>E</dt><dd>falar com moradores</dd><dt>F</dt><dd>tirar foto</dd><dt>J</dt><dd>diário</dd>
-          <dt>T</dt><dd>time</dd><dt>B</dt><dd>Bolsa Dimensional</dd><dt>C</dt><dd>sobretudo</dd><dt>P</dt><dd>trocar de personagem</dd><dt>V</dt><dd>primeira pessoa</dd><dt>M</dt><dd>ligar ou desligar o som</dd><dt>Esc</dt><dd>fechar ou pausar</dd>
-        </dl>
-        <dl class="teclas so-toque">
-          <dt>Bolinha</dt><dd>segure e arraste para andar</dd><dt>E</dt><dd>falar com moradores</dd><dt>📷</dt><dd>tirar foto</dd><dt>J</dt><dd>diário</dd>
-          <dt>T</dt><dd>time</dd><dt>B</dt><dd>Bolsa Dimensional</dd><dt>C</dt><dd>sobretudo</dd><dt>P</dt><dd>trocar de personagem</dd><dt>M</dt><dd>ligar ou desligar o som</dd><dt>Voltar</dt><dd>fecha o que estiver aberto</dd>
-        </dl>
-      </section>
-    </div>
+      </div>
+    </section>
+    <section data-op="controles">
+      <div class="so-teclado bloco">
+        <p>Clique numa tecla e aperte a nova. As setas também andam, e o Esc fecha ou pausa: esses não mudam.</p>
+        <div id="op-teclas"></div>
+        <p id="op-teclas-aviso" class="aviso-op" role="status"></p>
+        <button id="op-teclas-padrao" type="button">Voltar às teclas de fábrica</button>
+      </div>
+      <div class="so-toque bloco duas">
+        <div>
+          <h3>Botões da tela</h3>
+          <label class="volume">Tamanho<input id="op-botoes" type="range" min="70" max="130" step="5"><output></output></label>
+          <label class="volume">Força da cor<input id="op-alfa" type="range" min="20" max="100" step="5"><output></output></label>
+          <h3>Lado da bolinha de andar</h3>
+          <div id="op-lado" class="escolhas" role="group" aria-label="Lado da bolinha de andar"></div>
+          <button id="op-botoes-padrao" type="button">Voltar ao de fábrica</button>
+        </div>
+        <div>
+          <div id="op-amostra" aria-hidden="true"><i class="pad"><i></i></i><span><i>E</i><i>T</i></span></div>
+          <dl class="teclas">
+            <dt>Bolinha</dt><dd>segure e arraste para andar</dd><dt>E</dt><dd>falar e usar</dd><dt>L</dt><dd>ler o mural (aparece perto dele)</dd><dt>📷</dt><dd>tirar foto</dd><dt>J</dt><dd>diário</dd>
+            <dt>T</dt><dd>time</dd><dt>B</dt><dd>Bolsa Dimensional</dd><dt>C</dt><dd>roupa</dd><dt>P</dt><dd>trocar de personagem</dd><dt>M</dt><dd>som</dd><dt>Voltar</dt><dd>fecha o que estiver aberto</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+    <section data-op="progresso">
+      <p id="pg-agora"></p>
+      <div class="linha-op"><button id="pg-guardar" type="button">Guardar num arquivo</button><button id="pg-abrir" type="button">Carregar um arquivo</button><input id="pg-arquivo" type="file" accept=".json,application/json" hidden></div>
+      <h3>Passar para outro aparelho</h3>
+      <p>Copie o código aqui, mande para você mesmo e cole no outro aparelho. Vale do PC para o celular e do celular para o PC.</p>
+      <textarea id="pg-codigo" rows="3" placeholder="Cole aqui o código do outro aparelho" aria-label="Código do progresso" spellcheck="false" autocomplete="off"></textarea>
+      <div class="linha-op"><button id="pg-copiar" type="button">Copiar meu código</button><button id="pg-colar" type="button">Usar o código colado</button><button id="pg-desfazer" type="button" class="oculto">Voltar ao progresso de antes</button></div>
+      <div id="pg-certeza" class="oculto"><b>Trocar o seu progresso por este?</b><p id="pg-resumo"></p><p>O de agora fica guardado, e dá para voltar a ele por aqui.</p><div class="linha-op"><button id="pg-nao" type="button">Não</button><button id="pg-sim" type="button" class="principal">Trocar</button></div></div>
+      <p id="op-progresso-aviso" class="aviso-op" role="status"></p>
+    </section>
     <button type="button" class="painel-voltar principal">Voltar</button>
   </div></div>
   <!-- Escolha do personagem (js/escolha.js) -->
@@ -265,6 +303,15 @@
     </div>
   </div>
 
+  <!-- Ler o bilhete de um mural (tecla L), sem mexer nele -->
+  <div id="nota-leitor" class="oculto">
+    <div class="papel" role="dialog" aria-labelledby="leitor-onde">
+      <p id="leitor-onde"></p>
+      <div id="leitor-rolo" tabindex="0"></div>
+      <div class="pe"><button id="leitor-editar" type="button" class="bt-papel"><span>Editar</span> <small class="so-teclado"></small></button><button id="leitor-fechar" type="button" class="bt-papel principal">Fechar <small class="so-teclado"></small></button></div>
+    </div>
+  </div>
+
   <!-- Controles de toque (só aparecem no celular/tablet) -->
   <div id="toque">
     <button id="bt-sair" type="button" class="oculto" aria-label="Sair do jogo">⏻<small>sair</small></button>
@@ -278,6 +325,7 @@
       <button id="bt-foto" type="button" class="extra oculto">📷<small>foto</small></button>
       <button id="bt-diario" type="button" class="extra">J<small>diário</small></button>
       <button id="bt-personagem" type="button" class="extra">P<small>trocar</small></button>
+      <button id="bt-ler" type="button" class="extra oculto">L<small>ler</small></button>
       <!-- Parte 9: a primeira pessoa por enquanto é só no PC (no celular ainda pesa); o botão volta depois -->
       <button id="bt-visao" type="button" class="extra oculto">V<small>visão</small></button>
     </div>

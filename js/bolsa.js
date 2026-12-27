@@ -5,6 +5,8 @@
 // Dá para trocar uma criatura da bolsa por uma do time, levar uma para o time (se tiver vaga)
 // ou guardar uma do time na bolsa. Fechar faz a fenda se fechar de novo.
 
+import { aj } from "./ajustes.js";
+
 const $ = (id) => document.getElementById(id);
 const W = 960, H = 720;
 const DUR_RACHA = 0.55, DUR_ABRE = 0.75, DUR_FECHA = 0.5, DUR_SOME = 0.22;
@@ -159,7 +161,7 @@ export class BolsaDimensional {
       abre = Math.max(0, Math.min(1, (t - DUR_RACHA) / DUR_ABRE));
       trinca = 1 - Math.min(1, abre * 2.5);
       if (abre > 0) { caco = t - DUR_RACHA; clarao = Math.max(0, 1 - caco / 0.3); }
-      const treme = abre > 0 ? (1 - abre) * 9 : racha * 3; // o espaço treme quando quebra
+      const treme = !aj.tremor ? 0 : abre > 0 ? (1 - abre) * 9 : racha * 3; // o espaço treme quando quebra
       ctx.translate(Math.sin(tempo * 91) * treme, Math.cos(tempo * 77) * treme);
       if (abre > 0.62 && $("bolsa-conteudo").classList.contains("oculto")) {
         $("bolsa-conteudo").classList.remove("oculto");

@@ -7,8 +7,9 @@
 //    chifres atrás da cabeça, couraça de escamas, duas patas fortes e cauda terminando em clava de espinhos.
 // Feitos de cubinhos como os animais (bichos3d.js) e montados aos poucos, sem travar o jogo.
 
-import { montar, E, C, par, rgb, esc, mix, hash, TAU, desenhoDeLado } from "./bichos3d.js";
+import { montar, E, C, par, rgb, esc, mix, hash, TAU } from "./bichos3d.js";
 import { encomendar } from "./oficina.js";
+import { Retratos } from "./retrato.js";
 
 const luz = (c) => [...c, 1];
 const CORES = [["#4a8ac8", "#8ac8f0", "#d0f0ff"], ["#3a6ab0", "#6a9ae0", "#b0d8ff"], ["#2a4a9a", "#4a72c8", "#8ab0f0"], ["#1a2a6a", "#2a4aa0", "#5a7ad8"],
@@ -156,7 +157,7 @@ export const montarDragao = (nivel, q) => (nivel === 4 || nivel === 5 ? deserto(
 // ---------- a classe ----------
 export class Dragoes3D {
   constructor() {
-    this.modelos = new Map(); this.topos = new Map(); this.fila = []; this.rodando = false;
+    this.modelos = new Map(); this.retratos = new Retratos(encomendar); this.fila = []; this.rodando = false;
     // montados só quando um dragão vai aparecer (ele entra de fora da tela, dá tempo); cada um leva uns 80 ms
   }
   modelo(nivel, q) {
@@ -188,12 +189,6 @@ export class Dragoes3D {
   }
   // visão de cima: o dragão de lado, uns 55 a 80 pixels de comprimento (o antigo tinha 44)
   topo(nivel, q) {
-    const chave = nivel * 10 + q;
-    if (this.topos.has(chave)) return this.topos.get(chave);
-    const m = this.modelo(nivel, q);
-    if (!m) return null;
-    const r = desenhoDeLado(m, "dragao", null, nivel === 4 || nivel === 5 ? 0.78 : 0.6);
-    this.topos.set(chave, r);
-    return r;
+    return this.retratos.pegar("dragao", String(nivel), q, [0, 1, 2, 3], (quadro) => [nivel, quadro], { k: nivel === 4 || nivel === 5 ? 0.78 : 0.6, textura: "escama" }, montarDragao);
   }
 }

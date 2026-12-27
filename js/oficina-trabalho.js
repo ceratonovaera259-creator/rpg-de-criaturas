@@ -2,8 +2,9 @@
 import { montarBicho, voador } from "./bichos3d.js";
 import { montarSer } from "./seres3d.js";
 import { montarDragao } from "./dragoes3d.js";
+import { retratar } from "./retrato.js";
 
-const FAZ = { bicho: montarBicho, voador, ser: montarSer, dragao: montarDragao };
+const FAZ = { bicho: montarBicho, voador, ser: montarSer, dragao: montarDragao, retrato: (tipo, args, op) => retratar(() => FAZ[tipo](...args), op) };
 onmessage = ({ data: { n, tipo, args } }) => {
   let modelo = null;
   try { modelo = FAZ[tipo](...args); } catch (e) { console.warn("modelo", tipo, args, e); }

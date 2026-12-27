@@ -6,9 +6,10 @@
 //   o passo vai para o servidor como antes (batalhas, missões e save continuam iguais).
 // Tecla V alterna com a visão de cima.
 
+import { aj, nomeTecla, qual, traduzir } from "./ajustes.js";
 import { spriteCriatura } from "./sprites.js";
 import { spriteMorador } from "./moradores.js";
-import { AMBIENTES } from "./ambiente.js";
+import { AMBIENTES, foraDaToca } from "./ambiente.js";
 import { luz } from "./dia.js";
 import { Relevo } from "./relevo.js";
 import { Voxels } from "./voxels.js";
@@ -77,6 +78,9 @@ const COR_N = Object.fromEntries(Object.entries(COR_TILE).map(([k, v]) => [k, rg
 const LITTLE = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const pack = (r, g, b) => (LITTLE ? (255 << 24) | (b << 16) | (g << 8) | r : (r << 24) | (g << 16) | (b << 8) | 255) >>> 0;
 
+// a tecla de fábrica da mesma função (as teclas podem ser trocadas nas configurações)
+const codigo = (e) => { const k = traduzir(e); return k === null ? "" : /^[a-z]$/.test(k) ? "Key" + k.toUpperCase() : e.code; };
+
 export class PrimeiraPessoa {
   constructor(canvas, mapa, moradores, criaturas, aoPasso) {
     this.tela = canvas; this.ctx = canvas.getContext("2d");
@@ -100,11 +104,11 @@ export class PrimeiraPessoa {
 
     addEventListener("keydown", (e) => {
       if (!this.ativa) return;
-      this.teclas.add(e.code);
+      this.teclas.add(codigo(e));
       if (e.code === "Home") this.incl = 0; // Home: olhar reto de novo
       if (["PageUp", "PageDown", "Home", "Equal", "Minus", "NumpadAdd", "NumpadSubtract"].includes(e.code)) e.preventDefault();
     });
-    addEventListener("keyup", (e) => this.teclas.delete(e.code));
+    addEventListener("keyup", (e) => this.teclas.delete(codigo(e)));
     addEventListener("blur", () => this.teclas.clear());
     addEventListener("mousemove", (e) => {
       if (!this.ativa || document.pointerLockElement !== this.tela) return;
@@ -207,6 +211,7 @@ export class PrimeiraPessoa {
     const m = this.mapa;
     this.relevo ??= new Relevo(m);
     this.vox ??= new Voxels(m, hashMapa);
+    m.ambiente?.b3d.preparar(); m.ambiente?.sob?.s3d.preparar();
     this.x = m.pos.x + 0.5; this.y = m.pos.y + 0.5;
     this.ang = { direita: 0, baixo: Math.PI / 2, esquerda: Math.PI, cima: -Math.PI / 2 }[m.dir] ?? 0;
     this.tile = { x: m.pos.x, y: m.pos.y };
@@ -993,6 +998,8 @@ export class PrimeiraPessoa {
       semente: 10 * (p.campo || 0) * (1 - noite),
       chuva: 220 * Math.max(0, (p.tempestade || 0) - 0.1),
     };
+    for (const k in alvo) alvo[k] *= qual().part;
+    if (!aj.tempestade) alvo.chuva = 0;
     this.particulas ??= [];
     const conta = {};
     for (const q of this.particulas) conta[q.k] = (conta[q.k] || 0) + 1;
@@ -1133,8 +1140,12 @@ export class PrimeiraPessoa {
             let z = 0;
             if (b.tipo.anda === "salta" && pose[0] === "a") z = Math.max(0, Math.sin(b.fase * 9)) * 0.18; // o coelho pulando
             if (b.tipo.agua) z = -0.05 + Math.sin(b.fase * 2.2) * 0.01;                                   // o pato boiando
-            if (b.estado === "saindo" || b.estado === "entrando") z = -(b.estado === "saindo" ? b.timer / 1.2 : 1 - b.timer / 0.6) * 0.22; // grazius na toca
-            em3d(m, b.x / P, b.y / P, z, amb.giro3d(b), b.tipo.agua ? 0 : Math.max(0.12, m.raio * 0.55));
+            let bx = b.x / P, giro = amb.giro3d(b);
+            if (b.estado === "saindo" || b.estado === "entrando") { // grazius na toca: desliza e afunda
+              const p = foraDaToca(b);
+              z = -(1 - p) * 0.3; bx += b.dir * (b.estado === "saindo" ? 0.55 : -0.55) * p; giro = b.dir > 0 ? 0 : Math.PI;
+            }
+            em3d(m, bx, b.y / P, z, giro, b.tipo.agua ? 0 : Math.max(0.12, m.raio * 0.55));
             continue;
           }
         }
@@ -1369,15 +1380,15 @@ export class PrimeiraPessoa {
       const n = this.moradores.npcs[alvo.ref] || { nome: "Visitante" };
       const perto = this.npcNaMira()?.perto;
       cor = perto ? "#ffd23a" : "rgba(255,226,122,.7)";
-      texto = perto ? `E · falar com ${n.nome}` : `${n.nome} (chegue mais perto)`;
+      texto = perto ? `${nomeTecla("E")} · falar com ${n.nome}` : `${n.nome} (chegue mais perto)`;
     } else if (alvo?.tipo === "selvagem") {
       cor = "#ff6a6a";
       const nome = this.criaturas[alvo.ref.especie]?.nome || "Criatura";
-      texto = alvo.dist < 2.6 ? `E · batalhar com ${nome} selvagem` : `${nome} selvagem`;
+      texto = alvo.dist < 2.6 ? `${nomeTecla("E")} · batalhar com ${nome} selvagem` : `${nome} selvagem`;
     } else if (alvo?.tipo === "bicho" && this.temCamera) {
       cor = "#9ae8ff";
       const nm = this.nomeAlvo?.(alvo.ref.nome) || alvo.ref.nome;
-      texto = `F · fotografar ${nm[0].toUpperCase() + nm.slice(1)}`;
+      texto = `${nomeTecla("F")} · fotografar ${nm[0].toUpperCase() + nm.slice(1)}`;
     }
     ctx.fillStyle = cor;
     ctx.fillRect(478, 352, 4, 16); ctx.fillRect(472, 358, 16, 4);

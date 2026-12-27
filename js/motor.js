@@ -6,7 +6,10 @@
 //
 // IMPORTANTE: ao mudar uma regra no Python, mude aqui também (e vice-versa).
 
+import { autorValido, fossilValido, limpar } from "./progresso.js";
+
 const CHAVE_SAVE = "rpg-save";
+const CHAVE_FOTO = "rpg-foto-"; // as fotos coladas no diário, uma por chave (fora do save, que é gravado a cada passo)
 const NIVEL_MAX = 100;
 const TAMANHO_TIME = 6;
 const MAX_LOTE = 24;
@@ -137,6 +140,14 @@ export class Motor {
   rota_versao() { return copia(this.V); }
   rota_estado() { return { estado: this.publico() }; }
 
+  rota_progresso() { this.exigirJogo(); return { progresso: copia(this.estado) }; } // para guardar num arquivo
+  rota_carregar({ progresso }) { // troca pelo progresso de um arquivo, depois de conferir tudo
+    const novo = limpar(progresso, this);
+    this.estado = novo;
+    this.preparar(); this.ajustarAoMapa(); this.salvar();
+    return { estado: this.publico() };
+  }
+
   rota_novo_jogo({ inicial }) {
     if (!INICIAIS.includes(inicial)) throw new ErroJogo("Criatura inicial inválida.");
     const [x, y] = this.M.inicio;
@@ -266,24 +277,38 @@ export class Motor {
         || (q.nivel && this.nivelYanjiro(e.yanjiro.xp) >= q.nivel))) e.paginas.push(id);
     }
   }
-  rota_anotacoes(req) { // {} lista · {salvar: {id?, titulo, texto, lugar?}} · {apagar: id}
+  rota_anotacoes(req) { // {} lista · {salvar: {id?, titulo, texto, autor?, lugar?, fossil?, foto?}} · {apagar: id} · {ver_foto: código}
     this.exigirJogo();
     const e = this.estado, s = req.salvar;
+    if ("ver_foto" in req) return { foto: /^[0-9a-f]{16}$/.test(req.ver_foto) ? localStorage.getItem(CHAVE_FOTO + req.ver_foto) : null };
+    if ("apagar" in req) for (const a of e.anotacoes) if (a.id === req.apagar && a.foto) localStorage.removeItem(CHAVE_FOTO + a.foto);
     if ("apagar" in req) e.anotacoes = e.anotacoes.filter((a) => a.id !== req.apagar);
     else if ("salvar" in req) {
       if (typeof s?.titulo !== "string" || typeof s.texto !== "string") throw new ErroJogo("Anotação inválida.");
       const titulo = s.titulo.trim().slice(0, 60), texto = s.texto.trim().slice(0, 3000);
       if (!titulo && !texto) throw new ErroJogo("Escreva alguma coisa antes de guardar.");
-      const lugar = s.lugar ?? null; // cada mural guarda um bilhete
+      const lugar = s.lugar ?? null, autor = autorValido(s.autor) ? s.autor : undefined, fossil = s.fossil ?? null; // cada mural guarda um bilhete de cada personagem
       if (lugar !== null && !(this.M.murais || []).some((m) => m.lugar === lugar)) throw new ErroJogo("Esse mural não existe.");
-      let a = e.anotacoes.find((x) => (lugar ? x.lugar === lugar : x.id === s.id));
+      if (fossil !== null) {
+        if (!fossilValido(fossil, this)) throw new ErroJogo("Esse fóssil não existe.");
+        if (e.anotacoes.some((x) => x.fossil === fossil && x.autor === autor)) return { anotacoes: copia(e.anotacoes) }; // já registrado: o que ele escreveu fica como está
+      }
+      let a = e.anotacoes.find((x) => x.id === s.id && (x.lugar ?? null) === lugar) ?? (lugar ? e.anotacoes.find((x) => x.lugar === lugar && x.autor === autor) : undefined);
       if (!a) {
-        if (e.anotacoes.length >= 100) throw new ErroJogo("O diário está cheio! Apague uma anotação antiga primeiro.");
+        if (e.anotacoes.length >= 300) throw new ErroJogo("O diário está cheio! Apague uma anotação antiga primeiro.");
         a = { id: Math.max(0, ...e.anotacoes.map((x) => x.id)) + 1 };
         if (lugar) a.lugar = lugar;
+        if (fossil !== null) {
+          a.fossil = fossil;
+          if (typeof s.foto === "string" && s.foto.length <= 200000 && s.foto.startsWith("data:image/jpeg;base64,/9j/")) {
+            const codigo = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+            try { localStorage.setItem(CHAVE_FOTO + codigo, s.foto); a.foto = codigo; } catch {} // sem espaço no aparelho: fica só o texto
+          }
+        }
         e.anotacoes.push(a);
       }
       Object.assign(a, { titulo: titulo || "Sem título", texto, data: new Date().toLocaleDateString("pt-BR") });
+      if (!("autor" in a) && autor) a.autor = autor; // quem escreveu primeiro continua assinando
     }
     if (Object.keys(req).length) this.salvar();
     return { anotacoes: copia(e.anotacoes) };

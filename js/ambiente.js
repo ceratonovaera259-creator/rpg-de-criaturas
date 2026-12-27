@@ -5,6 +5,7 @@
 // Coordenadas: tudo aqui está em "pixels de arte" do mundo (16 por tile).
 // O mapa amplia 3x na hora de desenhar (this.m.px faz isso).
 
+import { aj, qual } from "./ajustes.js";
 import { spriteCriatura } from "./sprites.js";
 import { Sobrenatural, NEVOAS } from "./sobrenatural.js";
 import { Bichos3D, TEM_3D } from "./bichos3d.js";
@@ -427,6 +428,20 @@ const TONS = { // leve "filtro" de cor de cada lugar
 
 // ---------- Tipos de bicho ----------
 // habitat: letras do mapa onde ele pode ficar. bioma: peso que controla quantos aparecem.
+const TAM_CRIATURA = 66; // 22 pixels de arte, com 3 pontos cada
+// A toca do grazius. Saindo: espera, põe só o focinho para fora, olha em volta e aí sai de vez.
+// Entrando: mergulha a cabeça, para um instante com o rabo de fora e some em dois empurrões.
+export const TEMPO_TOCA = { saindo: 2.8, entrando: 1.15 };
+const MEIO_CORPO = 9; // do meio do corpo até a ponta do focinho, em pixels de arte
+const PASSOS_TOCA = { saindo: [[0, 0], [0.1, 0], [0.24, 0.3], [0.52, 0.34], [0.6, 0.27], [0.66, 0.36], [1, 1]], entrando: [[0, 1], [0.34, 0.52], [0.5, 0.46], [0.74, 0.16], [0.84, 0.13], [1, 0]] };
+export function foraDaToca(b) { // quanto do corpo está para fora do buraco: 0 (nada) a 1 (inteiro)
+  const q = Math.min(1, Math.max(0, 1 - b.timer / TEMPO_TOCA[b.estado])), l = PASSOS_TOCA[b.estado];
+  let i = 1;
+  while (i < l.length - 1 && q > l[i][0]) i++;
+  const [a, x] = l[i - 1], [c, y] = l[i], t = (q - a) / (c - a);
+  return x + (y - x) * t * t * (3 - 2 * t);
+}
+
 const TIPOS = {
   coelho: { bioma: "campo", max: 3, habitat: "G", vel: 26, fuga: 52, foge: 3.2, anda: "salta", lago: true },
   esquilo: { bioma: "floresta", max: 2, habitat: "F", vel: 30, fuga: 60, foge: 2.6, anda: "corre", som: "esquilo", lago: true },
@@ -460,7 +475,12 @@ export class Ambiente {
     this.sprCriaturas = new Map();
     this.relogioSelvagens = 0;
     this.spr = criarSprites();
-    this.b3d = new Bichos3D(); // Parte 12: os animais redesenhados (montados aos poucos)
+    // as criaturas são desenhadas uma a uma nas folgas do navegador, ainda na capa: nenhuma nasce segurando o jogo
+    const fila = Object.keys(criaturas).flatMap((e) => [[e, 0], [e, 1]]), folga = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 60);
+    const passo = () => { const [e, q] = fila.shift() || []; if (!e) return; spriteCriatura(e, criaturas[e], TAM_CRIATURA, q); if (q) this.spriteCriatura(e); folga(passo); };
+    folga(passo);
+    this.b3d = new Bichos3D(); // Parte 12: os animais redesenhados
+    setTimeout(() => { for (const n of TEM_3D) this.spr3d(n); }, 1200); // a oficina já vai pintando, para nenhum aparecer com o desenho antigo
     this.bichos = [];
     this.particulas = [];
     this.pesos = Object.fromEntries(AMBIENTES.map((a) => [a, a === "campo" ? 1 : 0]));
@@ -518,7 +538,7 @@ export class Ambiente {
 
   // Tempestade de areia: de vez em quando, no deserto, o vento levanta a areia e cobre tudo
   atualizarTormenta(dt) {
-    const tm = this.tormenta, noDeserto = this.pesos.deserto > 0.45;
+    const tm = this.tormenta, noDeserto = this.pesos.deserto > 0.45 && aj.tempestade;
     if (tm.alvo) {
       tm.dur -= dt;
       if (tm.dur <= 0 || !noDeserto) { tm.alvo = 0; tm.timer = rnd(70, 150); }
@@ -537,7 +557,7 @@ export class Ambiente {
     for (const a of AMBIENTES) this.pesos[a] += (this.alvo[a] - this.pesos[a]) * Math.min(1, dt * 1.5);
     this.atualizarTormenta(dt);
     this.atualizarRedemoinhos(dt);
-    this.som?.ambiente(this.tormenta.k ? { ...this.pesos, tormenta: this.tormenta.k } : this.pesos, dt);
+    this.som?.ambiente(this.tormenta.k ? { ...this.pesos, tormenta: this.tormenta.k } : aj.tempestade ? this.pesos : { ...this.pesos, tempestade: 0 }, dt);
 
     this.jx = m.vis.x * 16 + 8; this.jy = m.vis.y * 16 + 13;
     const c = m.cam; // câmera em pixels de arte
@@ -675,7 +695,11 @@ export class Ambiente {
     if (!tocas.length) return;
     const toca = escolher(tocas);
     const r = Math.random(), cor = r < 0.04 ? 4 : r < 0.1 ? 3 : r < 0.42 ? 0 : r < 0.72 ? 1 : 2; // roxo e azul são raros
-    this.bichos.push({ nome, tipo, x: toca.x, y: toca.y, dir: Math.random() < 0.5 ? 1 : -1, a: 1, fase: rnd(10), estado: "saindo", timer: 1.2, vida: 0, cor, toca });
+    this.bichos.push({ nome, tipo, x: toca.x, y: toca.y, dir: Math.random() < 0.5 ? 1 : -1, a: 1, fase: rnd(10), estado: "saindo", timer: TEMPO_TOCA.saindo, vida: 0, cor, toca });
+  }
+  areiaDaToca(b) {
+    const cor = Math.random() < 0.5 ? "#e6c784" : "#c89a58";
+    this.particulas.push({ k: "gota", cor, x: b.x - b.dir * rnd(0, 4), y: b.y - 1, vx: -b.dir * rnd(8, 26), vy: -rnd(14, 30), vida: 0, max: rnd(0.3, 0.5) });
   }
   tocaMaisPerto(b) {
     let melhor = null, dm = 110;
@@ -795,14 +819,25 @@ export class Ambiente {
 
     if (tipo.toca) { // grazius: sai devagar da toca e, assustado, volta correndo para a toca mais perto
       if (b.estado === "saindo" || b.estado === "entrando") {
+        const antes = foraDaToca(b);
         b.timer -= dt;
-        if (b.timer <= 0) { if (b.estado === "entrando") return false; b.estado = "parado"; b.timer = rnd(0.5, 2); }
+        if (Math.abs(foraDaToca(b) - antes) > dt * 0.25 && Math.random() < dt * 22) this.areiaDaToca(b); // cavando: a areia voa para trás
+        if (b.timer <= 0) {
+          if (b.estado === "entrando") return false;
+          b.x += b.dir * MEIO_CORPO; b.estado = "parado"; b.timer = rnd(0.5, 2);
+        }
         return true;
       }
-      if (b.estado === "fugindo" && Math.hypot(b.ax - b.x, b.ay - b.y) < 2 && b.paraToca) { b.estado = "entrando"; b.timer = 0.6; return true; }
+      if (b.estado === "fugindo" && b.paraToca && Math.hypot(b.ax - b.x, b.ay - b.y) < 2) { // chegou na boca da toca: vira para ela e mergulha
+        Object.assign(b, { estado: "entrando", timer: TEMPO_TOCA.entrando, dir: b.lado, x: b.toca.x, y: b.toca.y });
+        for (let i = 0; i < 5; i++) this.areiaDaToca(b);
+        return true;
+      }
       if (b.estado !== "fugindo" && Math.hypot(b.x - this.jx, b.y - this.jy) < tipo.foge * 16) {
         const t2 = this.tocaMaisPerto(b);
-        if (t2) { Object.assign(b, { estado: "fugindo", ax: t2.x, ay: t2.y, paraToca: true }); this.somDe("sibilo", b.x, b.y, 0.7); return true; }
+        if (t2) { // corre até a beirada, do lado de onde vem
+          const lado = b.x < t2.x ? 1 : -1;
+          Object.assign(b, { estado: "fugindo", ax: t2.x - lado * MEIO_CORPO, ay: t2.y, paraToca: true, toca: t2, lado }); this.somDe("sibilo", b.x, b.y, 0.7); return true; }
       }
     }
     // Terrestres e patos: parado → anda até um ponto → parado... e fogem do jogador
@@ -1111,10 +1146,10 @@ export class Ambiente {
     }
   }
 
-  // Versão pequena (22 px) do mesmo desenho da batalha, nos 2 quadros da animação e nos 2 lados
+  // Versão do mapa (22 px de arte) do mesmo desenho da batalha, nos 2 quadros da animação e nos 2 lados
   spriteCriatura(especie) {
     if (this.sprCriaturas.has(especie)) return this.sprCriaturas.get(especie);
-    const info = this.criaturas[especie], S = 22;
+    const info = this.criaturas[especie], S = TAM_CRIATURA; // 3 pontos por pixel de arte, como as árvores e as casas
     const espelhar = (c) => {
       const e = document.createElement("canvas");
       e.width = e.height = S;
@@ -1126,7 +1161,7 @@ export class Ambiente {
     let tom = 0;
     for (const ch of especie) tom = (tom * 31 + ch.charCodeAt(0)) % 1000;
     // o desenho olha para a esquerda: "d" (indo para a direita) é o espelhado
-    const spr = { d: espelhar(q0), e: q0, d1: espelhar(q1), e1: q1, w: S, h: S, tom: 320 + tom * 0.6 - (info.estagio || 1) * 60 };
+    const spr = { d: espelhar(q0), e: q0, d1: espelhar(q1), e1: q1, w: S / 3, h: S / 3, tom: 320 + tom * 0.6 - (info.estagio || 1) * 60 };
     this.sprCriaturas.set(especie, spr);
     return spr;
   }
@@ -1181,6 +1216,7 @@ export class Ambiente {
       areia: 260 * this.tormenta.k,
       semente: 7 * p.campo,
     };
+    for (const k in alvo) alvo[k] *= qual().part;
     const conta = {};
     for (const q of this.particulas) conta[q.k] = (conta[q.k] || 0) + 1;
     for (const [k, n] of Object.entries(alvo)) {
@@ -1296,7 +1332,7 @@ export class Ambiente {
           m.px(q.x, q.y);
           break;
         case "gota":
-          ctx.fillStyle = "rgba(220,240,255,.9)";
+          ctx.fillStyle = q.cor || "rgba(220,240,255,.9)";
           m.px(q.x, q.y);
           break;
         case "vapor": { // fumaça clara saindo das fumarolas
@@ -1317,8 +1353,10 @@ export class Ambiente {
     }
 
     this.desenharRedemoinhos(t);
-    this.desenharNevoa(t);
-    for (const cfg of NEVOAS) this.desenharNevoaZona(cfg, t);
+    if (aj.nevoa) {
+      this.desenharNevoa(t);
+      for (const cfg of NEVOAS) this.desenharNevoaZona(cfg, t);
+    }
     this.sob.desenharAr(t);
     this.desenharOlhos(t);
     this.desenharPicapauVoando(t);
@@ -1326,7 +1364,7 @@ export class Ambiente {
     // sombras das nuvens passando
     ctx.globalAlpha = 0.09;
     const c = m.cam;
-    for (const n of this.nuvens) {
+    if (qual().nuvens) for (const n of this.nuvens) {
       const img = this.spr.nuvens[n.spr];
       if (n.x + img.width < c.x || n.x > c.x + c.w || n.y + img.height < c.y || n.y > c.y + c.h) continue;
       this.blit(img, n.x, n.y, img.width, img.height);
@@ -1520,10 +1558,8 @@ export class Ambiente {
     if (novo) spr = novo; // Parte 12: o animal redesenhado (a pose já mexe as pernas)
     if (b.nome === "grazius") {
       if (!novo) spr = this.spr.grazius[b.cor][movendo && Math.floor(b.fase * 10) % 2 ? 1 : 0];
-      if (b.estado === "saindo" || b.estado === "entrando") { // metade do corpo ainda dentro do buraco
-        const p = b.estado === "saindo" ? 1 - b.timer / 1.2 : b.timer / 0.6;
-        const vis = Math.max(1, Math.round(spr.h * p));
-        this.blitParcial(spr[b.dir > 0 ? "d" : "e"], b.x - spr.w / 2, b.y - vis, spr.w, vis);
+      if (b.estado === "saindo" || b.estado === "entrando") { // uma parte do corpo ainda dentro do buraco
+        this.desenharNaToca(b, spr);
         return;
       }
     }
@@ -1548,6 +1584,7 @@ export class Ambiente {
   pose3d(b) {
     if (b.estado === "bebendo") return "b";
     if (b.estado === "descansando") return "d";
+    if (b.estado === "entrando" || b.estado === "saindo") return "a" + (Math.floor(foraDaToca(b) * 12) % 4); // as patas só mexem enquanto o corpo desliza
     const mov = b.estado === "andando" || b.estado === "fugindo";
     if (!mov) return "p";
     const anda = b.tipo.anda;
@@ -1647,7 +1684,7 @@ export class Ambiente {
   // Ela fica presa ao mundo, com sobra em volta, então andar não a faz tremer. Devolve false se é hora de refazer.
   nevoaPronta(cv, t) {
     const n = cv?.feita, c = this.m.cam, C = 4;
-    if (!n || t < n.t || t - n.t > 0.066 || c.x < (n.x0 + 0.5) * C || c.y < (n.y0 + 0.5) * C
+    if (!n || t < n.t || t - n.t > qual().nevoa || c.x < (n.x0 + 0.5) * C || c.y < (n.y0 + 0.5) * C
       || c.x + c.w > (n.x0 + cv.width - 0.5) * C || c.y + c.h > (n.y0 + cv.height - 0.5) * C) return false;
     if (n.algum) this.porNevoa(cv);
     return true;
@@ -1803,15 +1840,46 @@ export class Ambiente {
     this.moradores?.desenharChao(t);
   }
 
-  desenharTocas() { // buraco escuro com a areia cavada em volta
+  desenharTocas() { // toca cavada na areia: montinho atrás, boca funda e as marcas de quem entra e sai (3 pontos por pixel)
     if (this.pesos.deserto < 0.05) return;
-    const ctx = this.m.ctx;
-    for (const t of this.tocasNaVista()) {
-      ctx.fillStyle = "#e6c784"; this.m.px(t.x - 6, t.y - 2, 12, 4); this.m.px(t.x - 5, t.y - 3, 10, 6);
-      ctx.fillStyle = "#b88a48"; this.m.px(t.x - 4, t.y - 2, 8, 4);
-      ctx.fillStyle = "#3a2410"; this.m.px(t.x - 3, t.y - 1, 6, 2); this.m.px(t.x - 2, t.y - 2, 4, 1);
-      ctx.fillStyle = "#1a0e06"; this.m.px(t.x - 2, t.y - 1, 4, 1);
+    if (!this.sprToca) {
+      const L = 66, A = 40, c = document.createElement("canvas"), g = (c.width = L, c.height = A, c.getContext("2d"));
+      for (let y = 0; y < A; y++) for (let x = 0; x < L; x++) {
+        const dx = x + 0.5 - L / 2, dy = y + 0.5 - 24, r = hash2(x, y, 91), monte = Math.hypot(dx / 27, (dy + 5) / 15), chao = Math.hypot(dx / 32, (dy - 2) / 11), boca = Math.hypot(dx / 14.5, dy / 6.2);
+        let cor = null;
+        if (boca < 1) cor = dy < -2.6 + Math.abs(dx) * 0.12 ? "#5a3818" : boca < 0.72 ? "#0e0704" : dy > 1 ? "#6e4822" : "#2a170a"; // parede do fundo, escuro e a beirada pisada
+        else if (boca < 1.22) cor = dy > 0 ? "#f2d99c" : "#8a5e2c";
+        else if (monte < 1 && dy < 3) { const l = -dx * 0.5 - (dy + 5) * 1.15 + (r - 0.5) * 9; cor = l > 13 ? "#f6e0a8" : l > 5 ? "#e8c988" : l > -4 ? "#d6b06a" : "#bd9350"; }
+        else if (chao < 1 && r < 1.15 - chao * 0.75) cor = r < 0.16 ? "#f0d698" : r < 0.3 ? "#c49a58" : "#dcb972";
+        if (cor) { g.fillStyle = cor; g.fillRect(x, y, 1, 1); }
+      }
+      for (const [x, y] of [[10, 31], [15, 34], [51, 33], [57, 30], [8, 21], [59, 20]]) { g.fillStyle = "#a87c40"; g.fillRect(x, y, 3, 2); g.fillStyle = "#f2dca4"; g.fillRect(x, y - 1, 2, 1); } // torrões
+      this.sprToca = c;
     }
+    for (const t of this.tocasNaVista()) this.m.ctx.drawImage(this.sprToca, t.x * 3 - 33, t.y * 3 - 24);
+  }
+  // o grazius desliza para dentro (ou para fora) inclinado, e some atrás da beirada do buraco: primeiro a cabeça, por último o rabo
+  desenharNaToca(b, spr) {
+    const ctx = this.m.ctx, p = foraDaToca(b), entra = b.estado === "entrando", X = b.x * 3, Y = b.y * 3, d = b.dir, s = entra ? 1 : -1; // s: de que lado o corpo está (1 = atrás do buraco)
+    const L = spr.w * 3, A = spr.h * 3, meio = -s * d * (p * 2 - 1) * L / 2; // quanto o corpo está para fora
+    if (p <= 0.01) return;
+    const fundo = 1 - p, incl = s * d * (0.1 + 0.34 * Math.min(1, fundo * 1.6)), mexe = Math.sin(p * 40) * 0.035;
+    ctx.save();
+    ctx.beginPath(); // só aparece o que está do lado de fora ou dentro da boca, nunca embaixo da areia
+    if (s * d > 0) ctx.rect(X - 90, Y - 90, 92, 180); else ctx.rect(X - 2, Y - 90, 92, 180);
+    ctx.ellipse(X, Y, 13.5, 5, 0, 0, 7);
+    ctx.clip();
+    ctx.translate(X, Y + 2);
+    ctx.rotate(incl + mexe);
+    ctx.drawImage(spr[d > 0 ? "d" : "e"], Math.round(meio - L / 2), -A + 2, L, A);
+    ctx.restore();
+    const sombra = ctx.createLinearGradient(X - s * d * 5, 0, X + s * d * 11, 0); // lá dentro é escuro
+    sombra.addColorStop(0, "rgba(14,7,4,0)"); sombra.addColorStop(1, "rgba(14,7,4,.95)");
+    ctx.fillStyle = sombra; ctx.beginPath(); ctx.ellipse(X, Y, 14, 6, 0, 0, 7); ctx.fill();
+    // a beirada da frente passa por cima do corpo
+    ctx.save(); ctx.beginPath(); ctx.rect(X - 15, Y + 4, 30, 5); ctx.clip();
+    if (this.sprToca) ctx.drawImage(this.sprToca, X - 33, Y - 24);
+    ctx.restore();
   }
 
   // ---------- Deserto: a miragem ----------

@@ -5,6 +5,8 @@
 // sombreamento de 5 tons (luz vindo do alto à esquerda), contorno e linhas internas.
 // Quadro 0/1 = animação (chamas, faíscas, bolhas, respiração).
 
+import { acabamento, LUM, PELE, EXTRAS } from "./acabamento.js";
+
 // ---------- cores ----------
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -33,7 +35,7 @@ function rampa(h, tipo) {
 
 // ---------- pintor ----------
 class Pintor {
-  constructor(S, escala, mats) {
+  constructor(S, escala, mats, pele = {}) {
     this.S = S;
     this.k = ((S - 2) / 32) * escala;
     this.mat = new Int16Array(S * S).fill(-1);
@@ -42,6 +44,8 @@ class Pintor {
     this.rampas = []; this.contornos = []; this.idx = {}; this.soltos = new Set();
     this.nParte = 0;
     this.detalhe = S >= 28;
+    this.fino = S >= 56; // desenho grande: luz em mais tons, textura de cada material e sombras entre as partes (acabamento.js)
+    if (this.fino) { this.lum = new Float32Array(S * S); this.pele = pele; }
     for (const [nome, def] of Object.entries(mats)) {
       const [cor, tipo, solto] = Array.isArray(def) ? def : [def];
       this.novoMat(nome, cor, tipo);
@@ -52,6 +56,7 @@ class Pintor {
     this.idx[nome] = this.rampas.length;
     const r = rampa(cor, tipo);
     this.rampas.push(r.map(hex));
+    (this.cores ??= []).push(r); (this.tipos ??= []).push(tipo); (this.nomes ??= []).push(nome);
     this.contornos.push(hex(tipo === "luz" ? mix(r[0], [60, 10, 10], 0.4) : mix(r[0], [14, 8, 22], 0.55)));
   }
   px(x) { return this.S / 2 + (x - 16) * this.k; }
@@ -81,6 +86,7 @@ class Pintor {
         const u = this.ux(i + 0.5), v = this.uy(j + 0.5);
         const n = teste(u, v);
         if (!n) continue;
+        if (this.fino) { this.porFino(j * S + i, u, v, n, mat, m0, id, op, i, j); novos.push(j * S + i); continue; }
         let m = m0, t = op.tom ?? this.luz(n.nx, n.ny, i, j, op);
         if (op.padrao) {
           const p = op.padrao(u, v, i, j);
@@ -104,11 +110,12 @@ class Pintor {
           if (this.parte[q] !== id && this.mat[q] >= 0 && this.parte[q] >= 0) { marcar.push(k); break; }
         }
       }
-      for (const k of marcar) this.tom[k] = 0;
+      if (this.fino) this.entrePartes(marcar, id);
+      else for (const k of marcar) this.tom[k] = 0;
     }
     if (!novos.length && op.garantir) { // pecinha pequena demais: pelo menos 1 pixel
       const i = Math.floor(this.px((x0 + x1) / 2)), j = Math.floor(this.py((y0 + y1) / 2));
-      if (i >= 0 && j >= 0 && i < S && j < S) { const k = j * S + i; this.mat[k] = m0; this.tom[k] = op.tom ?? 2; this.parte[k] = id; }
+      if (i >= 0 && j >= 0 && i < S && j < S) { const k = j * S + i; this.mat[k] = m0; this.tom[k] = op.tom ?? 2; this.parte[k] = id; if (this.fino) this.lum[k] = LUM[op.tom ?? 2]; }
     }
     return this;
   }
@@ -179,6 +186,7 @@ class Pintor {
 
   // labareda de 3 camadas (vermelho, laranja, amarelo) que balança com o quadro
   chama(x, yb, w, h, f, op = {}) {
+    if (this.fino) return this.chamaFina(x, yb, w, h, f);
     const b = (f ? 1 : -1) * w * 0.22;
     for (const [mat, s] of [["chama0", 1], ["chama1", 0.66], ["chama2", 0.34]]) {
       const ww = w * s, hh = h * (0.4 + 0.6 * s);
@@ -196,6 +204,7 @@ class Pintor {
   }
 
   olho(x, y, r, op = {}) {
+    if (this.fino) return this.olhoFino(x, y, r, op);
     const ci = this.px(x), cj = this.py(y), rp = r * 1.2 * this.k;
     const escuro = op.esclera === "escura";
     if (rp < 1.5) { // no mapa: pupila de 1 pixel com um brilho em cima
@@ -236,17 +245,19 @@ class Pintor {
     if (i < 0 || j < 0 || i >= this.S || j >= this.S) return;
     if (this.idx[cor] === undefined) this.novoMat(cor, cor, "plano");
     const k = j * this.S + i;
-    this.mat[k] = this.idx[cor]; this.tom[k] = 2; this.parte[k] = -2;
+    this.mat[k] = this.idx[cor]; this.tom[k] = 2; this.parte[k] = -2; if (this.fino) this.lum[k] = 0.5;
   }
   ponto(x, y, mat, tom = 2) {
     const i = Math.floor(this.px(x)), j = Math.floor(this.py(y));
     if (i < 0 || j < 0 || i >= this.S || j >= this.S) return this;
+    if (this.fino) { const l = Math.max(1, Math.round(this.k * 0.45)); for (let a = 0; a < l; a++) for (let b = 0; b < l; b++) { const q = (j + a) * this.S + i + b; if (i + b < this.S && j + a < this.S) { this.mat[q] = this.idx[mat]; this.lum[q] = LUM[tom]; this.parte[q] = -2; } } return this; }
     const k = j * this.S + i;
     this.mat[k] = this.idx[mat]; this.tom[k] = tom; this.parte[k] = -2;
     return this;
   }
 
   imagem() {
+    if (this.fino) return this.imagemFina();
     const S = this.S, c = document.createElement("canvas");
     c.width = c.height = S;
     const ctx = c.getContext("2d"), img = ctx.createImageData(S, S), d = img.data;
@@ -267,6 +278,8 @@ class Pintor {
     return c;
   }
 }
+
+Object.assign(Pintor.prototype, acabamento({ rgb, mix, clr, hex }));
 
 // ---------- moldes das espécies (olhando para a esquerda, chão em y = 31) ----------
 const CHAMAS = { chama0: ["#d8381c", "luz"], chama1: ["#ff8c22", "luz"], chama2: ["#ffe45c", "luz"] };
@@ -775,8 +788,9 @@ export function spriteCriatura(especie, info, S, quadro = 0) {
   const chave = `${especie}|${S}|${quadro}`;
   if (cache.has(chave)) return cache.get(chave);
   const molde = MOLDES[especie] || moldeGenerico(info.cor);
-  const p = new Pintor(S, ESCALA[info.estagio || 1] || 1, molde.mats(info.cor));
+  const p = new Pintor(S, ESCALA[info.estagio || 1] || 1, molde.mats(info.cor), PELE[especie]);
   molde.desenhar(p, quadro);
+  if (p.fino) EXTRAS[especie]?.(p, quadro);
   const c = p.imagem();
   cache.set(chave, c);
   return c;
@@ -786,7 +800,7 @@ export function spriteCriatura(especie, info, S, quadro = 0) {
 // op.espelho: olha para a direita; op.quadro: 0/1 da animação; op.sobe: px de "respiração".
 export function desenharCriatura(canvas, especie, info, op = {}) {
   const ctx = canvas.getContext("2d");
-  const escala = Math.max(2, Math.round(canvas.width / 40));
+  const escala = Math.max(1, Math.round(canvas.width / 84));
   const S = Math.floor(canvas.width / escala);
   const spr = spriteCriatura(especie, info, S, op.quadro || 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);

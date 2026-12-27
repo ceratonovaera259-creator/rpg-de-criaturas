@@ -6,6 +6,9 @@ import { desenharPersonagem, Ocioso } from "./personagem.js";
 const $ = (id) => document.getElementById(id);
 const IDS = Object.keys(HEROIS), GIRO = ["baixo", "direita", "cima", "esquerda"];
 export function heroiEscolhido() { const id = localStorage.getItem("rpg-personagem"); return IDS.includes(id) ? id : "yanjiro"; }
+export const nomeHeroi = () => HEROIS[heroiEscolhido()].nome;
+export const nomeDe = (id) => (Object.hasOwn(HEROIS, id ?? "") ? HEROIS[id].nome : ""); // quem assinou uma anotação (as antigas não têm)
+export const comNome = (t) => t.replaceAll("Yanjiro", nomeHeroi()); // textos que chamam o jogador pelo nome
 
 export class EscolhaPersonagem {
   constructor(som) {

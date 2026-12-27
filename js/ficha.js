@@ -72,7 +72,7 @@ export class FichaCriatura {
     const info_ = $("ficha-info");
     info_.innerHTML = secoes.map((s, q) => `<section style="--q:${q}">${s}</section>`).join("");
     info_.scrollTop = 0;
-    for (const cv of info_.querySelectorAll("canvas")) { const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(spriteCriatura(cv.dataset.especie, D.criaturas[cv.dataset.especie], 36, 0), 0, 0, 72, 72); }
+    for (const cv of info_.querySelectorAll("canvas")) { const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(spriteCriatura(cv.dataset.especie, D.criaturas[cv.dataset.especie], 72, 0), 0, 0, 72, 72); }
     this.graos = Array.from({ length: 34 }, () => ({ x: Math.random() * 340, y: Math.random() * 330, v: 0.5 + Math.random(), f: Math.random() * 6.28, s: Math.random() }));
   }
   conhece(especie) { return this.conhecidas?.has(especie); }
@@ -102,7 +102,7 @@ export class FichaCriatura {
       g.globalAlpha = 1;
     };
     this.graos.forEach((p, i) => i % 2 && grao(p, i));
-    const spr = spriteCriatura(c.especie, this.D.criaturas[c.especie], 42, Math.floor(t * 2.2) % 2);
+    const spr = spriteCriatura(c.especie, this.D.criaturas[c.especie], 84, Math.floor(t * 2.2) % 2);
     const pu = this.pulo ? (agora - this.pulo) / 520 : 1, alto = pu < 1 ? Math.sin(pu * Math.PI) * 46 : 0, respira = Math.sin(t * 2.4) * 0.018;
     const L = 252, sx = (1 - respira) * (pu < 0.12 || (pu > 0.9 && pu < 1) ? 1.08 : 1), sy = (1 + respira) * (pu < 0.12 || (pu > 0.9 && pu < 1) ? 0.9 : 1);
     g.save();

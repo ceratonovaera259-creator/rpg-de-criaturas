@@ -1,10 +1,19 @@
 {
- "versao": "5.5",
+ "versao": "6.1",
  "novidades": [
-  "CAPA NOVA PARA CADA PERSONAGEM: escolha em Personagens e a tela inicial muda, com o elemento e o ser dele.",
-  "MURAIS: cada região tem um. Chegue perto, aperte E e deixe um bilhete seu pregado ali.",
-  "ÁRVORES: todas redesenhadas, bem maiores e mais detalhadas, em todas as regiões.",
-  "Quando você passa atrás de uma árvore ou casa, ela fica transparente para não te esconder.",
-  "CASAS, MONTANHAS E MORADORES: redesenhados com muito mais detalhe. Cada vila tem o próprio estilo."
+  "CRIATURAS REDESENHADAS, sem sair do 2D: pelo, escamas, rochas, chamas, olhos e garras com muito mais detalhe.",
+  "ANIMAIS, SERES E DRAGÕES do mapa também ganharam desenho novo, com luz, sombra e textura.",
+  "TOCA DO GRAZIUS: ele espia antes de sair e, assustado, mergulha de cabeça jogando areia.",
+  "CAMINHOS MAIS LARGOS em todo o mapa, com pontes mais largas também.",
+  "O DIÁRIO e as anotações agora têm o nome do personagem que você escolheu, e cada anotação leva a assinatura de quem escreveu.",
+  "FÓSSEIS: a foto de um fóssil vira uma página nas anotações de quem fotografou, com a foto colada.",
+  "MURAIS: cada personagem deixa o seu bilhete, e dá para um responder o outro. A tecla L (ou o botão L, no celular) abre o bilhete só para ler. O E continua para escrever e mudar.",
+  "SOM: consertado o começo cortado dos passos e efeitos, que aparecia no Firefox.",
+  "CONFIGURAÇÕES NOVAS, em abas: Som, Imagem, Controles e Progresso.",
+  "QUALIDADE DA IMAGEM: Alta, Média ou Baixa. Se o jogo pesar no seu celular, use a Baixa.",
+  "LETRAS MAIORES nas conversas, batalhas, diário e balões, para quem quiser.",
+  "CLIMA: dá para desligar a névoa, as tempestades e o tremor da tela.",
+  "CONTROLES: no PC você troca as teclas; no celular muda o tamanho, a força da cor e o lado da bolinha.",
+  "GUARDE SEU PROGRESSO num arquivo ou num código, e leve do PC para o celular ou do celular para o PC."
  ]
 }

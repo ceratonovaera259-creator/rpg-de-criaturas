@@ -36,6 +36,10 @@ const EVENTOS = [ // [som, ambiente, vezes por segundo quando o ambiente está 1
   ["sussurro", "espiritual", 0.03],
 ];
 
+// Cada som é marcado um tiquinho à frente. Marcado para "agora", o Firefox já tinha passado do ponto quando ia tocar
+// e engolia o começo: passos e estalos saíam cortados ou mudos.
+const FOLGA = 0.05;
+
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Som {
@@ -326,7 +330,7 @@ export class Som {
 
   // Um tom com envelope (ataque rápido, decaimento) e deslize de frequência
   tom(destino, { tipo = "sine", f0, f1 = f0, em = 0, dur, vol = 1, ataque = 0.01, filtro }) {
-    const ctx = this.ctx, t = ctx.currentTime + em;
+    const ctx = this.ctx, t = ctx.currentTime + FOLGA + em;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = tipo;
     o.frequency.setValueAtTime(f0, t);
@@ -342,7 +346,7 @@ export class Som {
 
   // Um "chiado" curto (passos, respingos, estalos)
   rajada(destino, { em = 0, dur, vol = 1, tipo = "bandpass", f = 1000, q = 1, ataque = 0.004, marrom = false }) {
-    const ctx = this.ctx, t = ctx.currentTime + em;
+    const ctx = this.ctx, t = ctx.currentTime + FOLGA + em;
     const s = ctx.createBufferSource();
     s.buffer = marrom ? this.marrom : this.branco;
     s.loop = true; // começa num ponto sorteado: sem repetir, os sons longos acabavam no meio

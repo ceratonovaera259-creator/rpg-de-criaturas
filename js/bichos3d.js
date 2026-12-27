@@ -8,6 +8,7 @@
 
 import { modelo, tubo, elipsoide } from "./voxels.js";
 import { encomendar } from "./oficina.js";
+import { captura, Retratos } from "./retrato.js";
 
 const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -34,6 +35,7 @@ const par = (p) => [p, lado(p)];
 
 function montar(pecas, s, zMin = -0.2) { // zMin: nada abaixo do chão (os voadores mandam -Infinity)
   pecas = pecas.flat(4).filter(Boolean);
+  if (captura.ligada) return { pecas, zMin }; // para a visão de cima: só as peças
   const bb = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9];
   for (const p of pecas) for (let i = 0; i < 6; i++) bb[i] = i % 2 ? Math.max(bb[i], p.bb[i]) : Math.min(bb[i], p.bb[i]);
   const m = s;
@@ -96,21 +98,26 @@ function quadrupede(o, pose) {
   const cor = pelo(o.base, o.barriga, zc, rz * 0.45, o.costas);
   const pecas = [];
   // corpo: barril, peito e anca
-  pecas.push(E([0, 0, zc], [L / 2, ry, rz], cor));
-  pecas.push(E([L * 0.3, 0, zc + rz * 0.08], [L * 0.24, ry * 1.02, rz * 1.06], cor));
-  pecas.push(E([-L * 0.3, 0, zc + rz * 0.05], [L * 0.24, ry * 1.04, rz * 1.02], cor));
+  pecas.push(E([-0.01, 0, zc + rz * 0.06], [L * 0.44, ry * 0.94, rz * 0.86], cor));                 // barriga recolhida
+  pecas.push(E([L * 0.26, 0, zc - rz * 0.02], [L * 0.25, ry * 1.02, rz * 1.1], cor));               // peito fundo
+  pecas.push(E([L * 0.24, 0, zc + rz * 0.34], [L * 0.19, ry * 0.7, rz * 0.8], cor));                // cernelha
+  pecas.push(E([-L * 0.29, 0, zc + rz * 0.1], [L * 0.22, ry * 1.04, rz * 0.98], cor));              // garupa
   if (o.extrasCorpo) pecas.push(o.extrasCorpo(zc, cor));
   // pernas (pares diagonais andam juntos)
   const pf = pose.f, hzF = zc - rz * 0.35, hzT = zc - rz * 0.3;
   const fases = pf == null ? [null, null, null, null] : [pf, (pf + 0.5) % 1, (pf + 0.5) % 1, pf];
   const corPerna = o.corPerna ? rgb(o.corPerna) : cor, casco = rgb(o.casco);
+  const corDaPerna = typeof corPerna === "function" ? corPerna : () => corPerna;
   const quadris = [[L * 0.34, ry * 0.55, hzF, true], [L * 0.34, -ry * 0.55, hzF, true], [-L * 0.34, ry * 0.55, hzT, false], [-L * 0.34, -ry * 0.55, hzT, false]];
   quadris.forEach(([x, y, z, frente], i) => {
     if (deitado) pecas.push(pernaDeitada([x, y, zc - rz * 0.3], o.pernas, o.rPerna[0], o.rPerna[1], corPerna, casco, frente));
     else {
       pecas.push(perna([x, y, z], o.pernas, fases[i], o.passo, o.pernas * 0.22, o.rPerna[0] * (frente ? 1 : 1.15), o.rPerna[1], corPerna, casco, frente ? -0.6 : -1.2));
       // coxa / ombro grossos em cima da perna
-      pecas.push(E([x + (frente ? 0.02 : -0.02), y * 1.05, z + 0.02], [o.rPerna[0] * 1.9, o.rPerna[0] * 1.3, rz * 0.62], cor));
+      const corCoxa = (X, Y, Z) => cor(X, Y, Math.max(Z, zc - rz * 0.3));
+      pecas.push(E([x + (frente ? 0.02 : -0.02), y * 1.05, z + 0.02], [o.rPerna[0] * (frente ? 1.9 : 2.5), o.rPerna[0] * 1.35, rz * (frente ? 0.7 : 0.8)], corCoxa));
+      const q = pecas[pecas.length - 2][0].pts; // a coxa vai afinando até o joelho
+      pecas.push(C([q[0], q[1]], [o.rPerna[0] * (frente ? 1.45 : 1.9), o.rPerna[1] * 1.15], (X, Y, Z) => mix(corDaPerna(X, Y, Z), corCoxa(X, Y, Z), Math.max(0, Math.min(1, (Z - o.pernas * 0.55) / (o.pernas * 0.3))))));
     }
   });
   // pescoço e cabeça
@@ -124,6 +131,7 @@ function quadrupede(o, pose) {
   const h1 = [h0[0] + Math.cos(ca) * o.cabeca.len, 0, h0[2] + Math.sin(ca) * o.cabeca.len];
   const corCab = o.corCabeca ? o.corCabeca : cor;
   pecas.push(C([h0, [h0[0] + (h1[0] - h0[0]) * 0.55, 0, h0[2] + (h1[2] - h0[2]) * 0.55], h1], [o.cabeca.r0, o.cabeca.r0 * 0.82, o.cabeca.r1], corCab));
+  pecas.push(E([h0[0] + (h1[0] - h0[0]) * 0.16, 0, h0[2] + (h1[2] - h0[2]) * 0.16 - o.cabeca.r0 * 0.22], [o.cabeca.r0 * 1.02, o.cabeca.r0 * 0.9, o.cabeca.r0 * 0.98], corCab)); // bochecha
   // focinho mais escuro e narinas
   const fo = rgb(o.focinho);
   pecas.push(E([h1[0], 0, h1[2]], [o.cabeca.r1 * 1.08, o.cabeca.r1 * 1.05, o.cabeca.r1 * 1.0], fo, 1));
@@ -201,10 +209,10 @@ const ESPECIES = {
       const OS = rgb("#cbb48e"), z = h0[2] + 0.08, x = h0[0] - 0.02, b = pose.baixa ? -0.04 : 0;
       const pa = (s) => {
         const pe = [
-          C([[x, s * 0.06, z], [x - 0.02, s * 0.2, z + 0.06]], [0.03, 0.025], OS, 1),
-          E([x - 0.04, s * 0.36, z + 0.14 + b], [0.15, 0.16, 0.03], (X, Y, Z) => esc(OS, 0.9 + 0.2 * hash(Math.floor(X * 40), Math.floor(Y * 40), 7)), 1),
+          C([[x, s * 0.06, z], [x - 0.03, s * 0.2, z + 0.1]], [0.035, 0.03], OS, 1),
+          E([x - 0.07, s * 0.27, z + 0.2 + b], [0.15, 0.06, 0.11], (X, Y, Z) => esc(OS, 0.9 + 0.2 * hash(Math.floor(X * 40), Math.floor(Y * 40), 7)), 1),
         ];
-        for (let k = 0; k < 5; k++) { const a = -0.6 + k * 0.35; pe.push(C([[x - 0.04 + Math.cos(a) * 0.12, s * (0.36 + Math.sin(a + 1.6) * 0.12), z + 0.15 + b], [x - 0.04 + Math.cos(a) * 0.2, s * (0.4 + Math.sin(a + 1.6) * 0.2), z + 0.22 + b]], [0.022, 0.01], OS, 1)); }
+        for (let k = 0; k < 6; k++) { const a = 0.05 + k * 0.56; pe.push(C([[x - 0.07 + Math.cos(a) * 0.12, s * 0.28, z + 0.2 + Math.sin(a) * 0.08 + b], [x - 0.07 + Math.cos(a) * 0.23, s * 0.32, z + 0.23 + Math.sin(a) * 0.19 + b]], [0.026, 0.01], OS, 1)); } // pontas da pá
         return pe;
       };
       return [pa(1), pa(-1), E([h1[0] + 0.01, 0, h1[2] - 0.01], [0.11, 0.1, 0.1], rgb("#3a2618"), 1),
@@ -297,12 +305,15 @@ const PEQUENOS = {
       const pinta = hash(Math.floor(x * 70), Math.floor(y * 70), 5) < 0.12;
       return esc(pinta ? rgb("#e6cc6a") : z < 0.03 ? rgb("#d8c088") : rgb("#c9a040"), 0.9 + 0.2 * hash(Math.floor(x * 120), Math.floor(y * 120), Math.floor(z * 120)));
     };
-    const perna = (x, s, f) => { const g = pf != null ? Math.sin((f ? a : a + Math.PI)) * 0.03 : 0; return C([[x, s * 0.03, 0.035], [x + g, s * 0.07, 0.025], [x + g + 0.02, s * 0.08, 0.006]], [0.012, 0.01, 0.008], cor); };
+    const perna = (x, s, f) => { const g = pf != null ? Math.sin((f ? a : a + Math.PI)) * 0.035 : 0; return C([[x, s * 0.035, 0.05], [x - 0.012 + g * 0.5, s * 0.085, 0.05], [x + g, s * 0.095, 0.01], [x + g + 0.035, s * 0.1, 0.008]], [0.02, 0.016, 0.012, 0.009], cor); };
     return montar([
-      C([[0.2, on * 0.3, 0.04], [0.08, 0, 0.04], [-0.06, -on * 0.5, 0.035], [-0.18, on, 0.025], [-0.32, -on * 1.5, 0.012]], [0.03, 0.04, 0.035, 0.02, 0.006], cor),
-      E([0.22, on * 0.3, 0.045], [0.045, 0.028, 0.022], cor),
-      olhos(0.23, 0.02, 0.055, 0.008),
-      perna(0.08, 1, true), perna(0.08, -1, false), perna(-0.06, 1, false), perna(-0.06, -1, true),
+      C([[0.19, on * 0.3, 0.066], [0.08, 0, 0.06], [-0.06, -on * 0.5, 0.056], [-0.18, on, 0.034], [-0.27, -on, 0.02], [-0.37, -on * 1.8, 0.014]], [0.028, 0.045, 0.04, 0.022, 0.013, 0.005], cor),
+      E([0.225, on * 0.3, 0.078], [0.05, 0.034, 0.028], cor),
+      E([0.262, on * 0.3, 0.07], [0.028, 0.024, 0.018], cor),
+      E([0.19, on * 0.3, 0.05], [0.03, 0.02, 0.018], rgb("#e8d8a0")), // papo
+      [0.14, 0.09, 0.04, -0.01, -0.06, -0.11].map((x) => E([x, 0, 0.1 - Math.abs(x - 0.05) * 0.12], [0.012, 0.006, 0.014], rgb("#8a6420"), 1)), // crista
+      olhos(0.235, 0.026, 0.092, 0.009),
+      perna(0.1, 1, true), perna(0.1, -1, false), perna(-0.08, 1, false), perna(-0.08, -1, true),
     ], 1 / 64);
   },
   pinguim(pose) {
@@ -376,13 +387,14 @@ const PEQUENOS = {
       const banda = Math.sin(x * 26 + Math.sin(y * 30) * 0.6) > 0.1, conta = hash(Math.floor(x * 70), Math.floor(y * 70), Math.floor(z * 70));
       return esc(banda ? g : G, (conta < 0.5 ? 0.88 : 1.06) * (z < 0.04 ? 0.85 : 1));
     };
-    const perna = (x, s, f) => { const q = pf != null ? Math.sin(f ? a : a + Math.PI) * 0.05 : 0; return C([[x, s * 0.06, 0.07], [x + q, s * 0.13, 0.04], [x + q + 0.03, s * 0.14, 0.012]], [0.03, 0.024, 0.018], cor); };
+    const perna = (x, s, f) => { const q = pf != null ? Math.sin(f ? a : a + Math.PI) * 0.055 : 0; return C([[x, s * 0.06, 0.09], [x - 0.02 + q * 0.5, s * 0.14, 0.085], [x + q, s * 0.15, 0.02], [x + q + 0.05, s * 0.16, 0.015]], [0.038, 0.032, 0.024, 0.017], cor); };
     return montar([
-      C([[0.28, on * 0.3, 0.08], [0.12, 0, 0.09], [-0.08, -on * 0.5, 0.085], [-0.28, on, 0.06], [-0.48, -on * 1.4, 0.03]], [0.06, 0.085, 0.08, 0.05, 0.018], cor),
-      E([0.32, on * 0.3, 0.085], [0.075, 0.06, 0.05], cor),
-      olhos(0.34, 0.045, 0.105, 0.012),
-      C([[0.39, on * 0.3, 0.075], [0.43, on * 0.3, 0.07]], [0.005, 0.004], rgb("#2a1210"), 2),
-      perna(0.14, 1, true), perna(0.14, -1, false), perna(-0.12, 1, false), perna(-0.12, -1, true),
+      C([[0.26, on * 0.3, 0.115], [0.12, 0, 0.115], [-0.1, -on * 0.5, 0.11], [-0.28, on, 0.075], [-0.4, 0, 0.05], [-0.52, -on * 1.6, 0.035]], [0.06, 0.09, 0.088, 0.062, 0.045, 0.02], cor),
+      E([0.32, on * 0.3, 0.13], [0.085, 0.068, 0.058], cor),
+      E([0.385, on * 0.3, 0.115], [0.045, 0.05, 0.036], G), // focinho escuro
+      olhos(0.345, 0.055, 0.155, 0.014),
+      C([[0.43, on * 0.3, 0.105], [0.49, on * 0.3 + 0.01, 0.095]], [0.006, 0.004], rgb("#d8486a"), 2),
+      perna(0.17, 1, true), perna(0.17, -1, false), perna(-0.15, 1, false), perna(-0.15, -1, true),
     ], 1 / 48);
   },
   peixe() {
@@ -430,16 +442,17 @@ const SEM_POSE = new Set(["pato", "picapau", "peixe"]); // estes só têm o jeit
 export class Bichos3D {
   constructor() {
     this.modelos = new Map();
-    this.topos = new Map();
+    this.retratos = new Retratos(encomendar);
     this.fila = [];
     this.pedidos = new Set();
     this.rodando = false;
-    // vai montando todos aos poucos, desde o começo (assim, quando aparecerem, já estão prontos)
-    setTimeout(() => {
-      for (const n of TEM_3D) for (const p of SEM_POSE.has(n) ? ["p"] : ["p", "a0", "a1", "a2", "a3", "b", "d"]) this.modelo(n, p, 0);
-      for (let v = 1; v < CORES_GRAZIUS.length; v++) for (const p of ["p", "a0", "a1", "a2", "a3"]) this.modelo("grazius", p, v);
-      for (const t of ["bando", "abutre", "morcego"]) for (let a = 0; a < 3; a++) this.voo(t, a);
-    }, 2500);
+  }
+  preparar() { // os modelos em 3D só são montados quando alguém entra na primeira pessoa: em 2D não pesam nada
+    if (this.preparado) return;
+    this.preparado = true;
+    for (const n of TEM_3D) for (const p of SEM_POSE.has(n) ? ["p"] : ["p", "a0", "a1", "a2", "a3", "b", "d"]) this.modelo(n, p, 0);
+    for (let v = 1; v < CORES_GRAZIUS.length; v++) for (const p of ["p", "a0", "a1", "a2", "a3"]) this.modelo("grazius", p, v);
+    for (const t of ["bando", "abutre", "morcego"]) for (let a = 0; a < 3; a++) this.voo(t, a);
   }
   // pede um modelo; devolve null enquanto não está pronto (é montado depois, sem travar o jogo)
   modelo(nome, pose = "p", v = 0) {
@@ -478,69 +491,16 @@ export class Bichos3D {
     agendar();
   }
 
-  // ---------- visão de cima: o modelo desenhado de lado ----------
-  // devolve { d, e, w, h } (como os desenhos antigos), com o dobro de pixels; ou null se ainda não está pronto
+  // ---------- visão de cima ----------
+  // o animal pintado de lado (retrato.js): devolve { d, e, w, h } como os desenhos antigos, ou null se ainda não está pronto
   topo(nome, pose, v, antigo) {
-    const chave = nome + ":" + pose + ":" + v;
-    if (this.topos.has(chave)) return this.topos.get(chave);
-    const m = this.modelo(nome, pose, v);
-    if (!m) return null;
-    const r = desenhoDeLado(m, nome, antigo);
-    this.topos.set(chave, r);
-    return r;
+    if (SEM_POSE.has(nome)) pose = "p";
+    const poses = SEM_POSE.has(nome) ? ["p"] : nome === "grazius" ? ["p", "a0", "a1", "a2", "a3"] : ["p", "a0", "a1", "a2", "a3", "b", "d"];
+    return this.retratos.pegar("bicho", nome + ":" + v, pose, poses, (p) => [nome, p, v], { k: ESCALA_TOPO[nome], antigo: antigo && [antigo.w, antigo.h], textura: TEXTURA[nome] || "pelo" }, montarBicho);
   }
 }
-
-// projeta o modelo de lado (um pouquinho de cima) num desenho de pixel, com contorno escuro
 const ESCALA_TOPO = { cavalo: 0.72, camelo: 0.7, alce: 0.7, cervo: 0.8, avestruz: 0.66, ema: 0.72 };
-function desenhoDeLado(m, nome, antigo, kFixo = 0) {
-  // quantos pixels de desenho por tile (2 pixels por pixel de arte; os pequenos ficam maiores que o real,
-  // do tamanho do desenho antigo, para continuarem fáceis de ver)
-  let alt = 0, xa = 1e9, xb = -1e9;
-  for (let i = 0; i < m.n; i++) { alt = Math.max(alt, m.z[i]); xa = Math.min(xa, m.x[i]); xb = Math.max(xb, m.x[i]); }
-  let k = kFixo || ESCALA_TOPO[nome] || 1;
-  if (antigo && !kFixo) {
-    const kAlt = (antigo.h * 0.95) / (alt * 16), kLarg = (antigo.w * 1.1) / ((xb - xa) * 16);
-    k = Math.max(k, Math.min(kAlt, kLarg));
-  }
-  const D = 32 * k, INC = 0.42; // INC: o quanto a profundidade "desce" (vista um pouco de cima)
-  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, yMax = -1e9;
-  for (let i = 0; i < m.n; i++) yMax = Math.max(yMax, m.y[i]);
-  const proj = (i) => [m.x[i] * D, (-m.z[i] + (m.y[i] - yMax) * INC) * D];
-  for (let i = 0; i < m.n; i++) { const [a, b] = proj(i); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); }
-  const tam = Math.max(1, m.s * D);
-  const W = Math.ceil(x1 - x0 + tam + 4) + 2, H = Math.ceil(y1 - y0 + tam + 3);
-  const W2 = W + (W % 2), H2 = H + (H % 2);
-  const prof = new Float32Array(W2 * H2).fill(-1e9), cor = new Uint32Array(W2 * H2);
-  const ox = -x0 + 2 + tam / 2, oy = H2 - 1 - y1 - tam / 2;
-  for (let i = 0; i < m.n; i++) {
-    const [a, b] = proj(i), d = m.y[i] + m.z[i] * 0.01;
-    const xa = Math.floor(a + ox - tam / 2 + 0.5), ya = Math.floor(b + oy - tam / 2 + 0.5), n = Math.max(1, Math.round(tam));
-    const c = (255 << 24) | (m.b[i] << 16) | (m.g[i] << 8) | m.r[i];
-    for (let yy = ya; yy < ya + n; yy++) for (let xx = xa; xx < xa + n; xx++) {
-      if (xx < 0 || yy < 0 || xx >= W2 || yy >= H2) continue;
-      const o = yy * W2 + xx;
-      if (d > prof[o]) { prof[o] = d; cor[o] = c; }
-    }
-  }
-  // contorno escuro (como os desenhos do jogo)
-  const saida = new Uint32Array(cor);
-  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
-    const o = y * W2 + x;
-    if (cor[o]) continue;
-    const viz = (x > 0 && cor[o - 1]) || (x < W2 - 1 && cor[o + 1]) || (y > 0 && cor[o - W2]) || (y < H2 - 1 && cor[o + W2]);
-    if (viz) { const c = viz; saida[o] = (235 << 24) | ((((c >> 16) & 255) * 0.3) << 16) | ((((c >> 8) & 255) * 0.28) << 8) | ((c & 255) * 0.26); }
-  }
-  const canvas = (espelho) => {
-    const c = document.createElement("canvas");
-    c.width = W2; c.height = H2;
-    const g = c.getContext("2d"), img = g.createImageData(W2, H2), d32 = new Uint32Array(img.data.buffer);
-    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) d32[y * W2 + (espelho ? W2 - 1 - x : x)] = saida[y * W2 + x];
-    g.putImageData(img, 0, 0);
-    return c;
-  };
-  return { d: canvas(false), e: canvas(true), w: W2 / 2, h: H2 / 2 };
-}
+const TEXTURA = { avestruz: "pena", ema: "pena", pinguim: "liso", pato: "pena", passarinhoChao: "pena", picapau: "liso", lagarto: "escama", grazius: "escama", cobra: "escama", peixe: "escama" };
 
 // peças e ajudantes usados também pelos seres (seres3d.js) e pelos dragões
-export { voador, montar, E, C, par, lado, olhos, quadrupede, pelo, perna, rgb, esc, mix, hash, TAU, desenhoDeLado };
+export { voador, montar, E, C, par, lado, olhos, quadrupede, pelo, perna, rgb, esc, mix, hash, TAU };

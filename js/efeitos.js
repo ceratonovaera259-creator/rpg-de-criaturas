@@ -2,6 +2,7 @@
 // canvas por cima da arena (320×176, ampliado 3×, o mesmo espaço do cenário).
 // Jato d'Água sai como um jato de verdade, Brasa joga bolas de fogo, Trovão cai do céu...
 
+import { aj } from "./ajustes.js";
 import { PE_INIMIGO, PE_JOGADOR } from "./cenarios.js";
 
 const W = 320, H = 176;
@@ -509,7 +510,7 @@ export class Efeitos {
         this.g.clearRect(0, 0, W, H);
         x.rnd = gerador(seed + Math.floor(k * 30)); // tremidinha que muda aos poucos
         ef.f(this.g, k, A, B, x);
-        if (ef.treme && k >= ef.treme[0] && k <= ef.treme[1]) {
+        if (aj.tremor && ef.treme && k >= ef.treme[0] && k <= ef.treme[1]) {
           const n = ef.treme[2] * 3;
           this.arena.style.transform = `translate(${Math.round((Math.random() - 0.5) * n)}px, ${Math.round((Math.random() - 0.5) * n)}px)`;
         } else this.arena.style.transform = "";

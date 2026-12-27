@@ -3,9 +3,10 @@
 // igual aos animais da Parte 12 (bichos3d.js). Olhos, runas e chamas BRILHAM no escuro.
 // Os fantasmas continuam sendo o desenho meio transparente das criaturas (cubinhos não ficam transparentes).
 
-import { montar, E, C, par, olhos, quadrupede, pelo, rgb, esc, mix, hash, TAU, desenhoDeLado } from "./bichos3d.js";
+import { montar, E, C, par, olhos, quadrupede, pelo, rgb, esc, mix, hash, TAU } from "./bichos3d.js";
 import { modelo } from "./voxels.js";
 import { encomendar } from "./oficina.js";
+import { Retratos } from "./retrato.js";
 
 const luz = (c) => [...c, 1]; // cor que brilha no escuro
 const pedra = (cores, escala = 40) => (x, y, z) => {
@@ -267,11 +268,13 @@ export function montarSer(nome, pose) {
 export const SERES_3D = new Set(["raposa", "raposaHostil", "lobo", ...Object.keys(GOLENS), ...Object.keys(INFO)]);
 export class Seres3D {
   constructor() {
-    this.modelos = new Map(); this.topos = new Map(); this.fila = []; this.rodando = false;
-    setTimeout(() => {
-      for (const n of SERES_3D) for (const p of ["p", "a0", "a1", "a2", "a3"]) this.modelo(n, p);
-      this.modelo("lobo", "u");
-    }, 4000);
+    this.modelos = new Map(); this.retratos = new Retratos(encomendar); this.fila = []; this.rodando = false;
+  }
+  preparar() { // os modelos em 3D só são montados quando alguém entra na primeira pessoa: em 2D não pesam nada
+    if (this.preparado) return;
+    this.preparado = true;
+    for (const n of SERES_3D) for (const p of ["p", "a0", "a1", "a2", "a3"]) this.modelo(n, p);
+    this.modelo("lobo", "u");
   }
   pedir(chave, fazer) {
     const m = this.modelos.get(chave);
@@ -310,12 +313,8 @@ export class Seres3D {
   }
   // visão de cima: o modelo de lado, do tamanho parecido com o desenho antigo
   topo(nome, pose, antigo) {
-    const chave = nome + ":" + pose;
-    if (this.topos.has(chave)) return this.topos.get(chave);
-    const m = this.modelo(nome, pose);
-    if (!m) return null;
-    const r = desenhoDeLado(m, nome, antigo);
-    this.topos.set(chave, r);
-    return r;
+    const poses = ["p", "a0", "a1", "a2", "a3"];
+    if (nome === "lobo") poses.push("u");
+    return this.retratos.pegar("ser", nome, pose, poses, (p) => [nome, p], { antigo: antigo && [antigo.w, antigo.h], textura: GOLENS[nome] ? "pedra" : INFO[nome] ? "liso" : "pelo" }, montarSer);
   }
 }

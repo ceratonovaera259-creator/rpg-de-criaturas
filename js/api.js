@@ -31,6 +31,8 @@ export const LOCAL = !!window.RPG_LOCAL;
 export const api = LOCAL ? {
   dados: () => local("rota_dados"),
   estado: () => local("rota_estado"),
+  progresso: () => local("rota_progresso"),
+  carregar: (progresso) => local("rota_carregar", { progresso }),
   novoJogo: (inicial) => local("rota_novo_jogo", { inicial }),
   mover: (direcoes) => local("rota_mover", { direcoes }),
   encontro: (especie, x, y) => local("rota_encontro", { especie, x, y }),
@@ -47,6 +49,8 @@ export const api = LOCAL ? {
 } : {
   dados: () => req("GET", "/api/dados"),
   estado: () => req("GET", "/api/estado"),
+  progresso: () => req("GET", "/api/progresso"),
+  carregar: (progresso) => req("POST", "/api/carregar", { progresso }),
   novoJogo: (inicial) => req("POST", "/api/novo-jogo", { inicial }),
   mover: (direcoes) => req("POST", "/api/mover", { direcoes }),
   encontro: (especie, x, y) => req("POST", "/api/encontro", { especie, x, y }),

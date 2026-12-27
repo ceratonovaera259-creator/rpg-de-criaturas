@@ -7,11 +7,13 @@
 // 3. A cada quadro, desenhamos por cima só o que se mexe (grama balançando, água,
 //    lava, brilhos) e os objetos altos (árvores, rochas, casas) na ordem certa
 //    de profundidade em relação ao personagem.
+import { aj, qual } from "./ajustes.js";
 import { desenharPersonagem, Ocioso } from "./personagem.js"; // this.heroi: quem o jogador escolheu (herois.js)
 import { criarArvores, MUSGO, RAIZ } from "./arvores.js";
 import { criarConstrucoes } from "./construcoes.js";
 import { Finos, pintarFino } from "./finos.js";
 import { luz } from "./dia.js";
+import { nomeDe } from "./escolha.js";
 import { Pintor } from "./pintor.js";
 
 const P = 16;          // pixels de arte por tile
@@ -462,7 +464,7 @@ export class Mapa {
     this.placas = this.m.placas || [];
     this.murais = this.m.murais || [];
     this.muralNoTile = new Map(this.murais.map((m) => [m.y * this.m.largura + m.x, m]));
-    this.bilhetes = new Map(); // nome do lugar → anotação do jogador
+    this.bilhetes = new Map(); // nome do lugar → os bilhetes daquele mural (um de cada personagem)
     this.pintor = this.finos.pintor = new Pintor(this);
   }
 
@@ -1376,6 +1378,7 @@ export class Mapa {
       ctx.globalAlpha = Math.min(1, (2.6 - dist) * 2);
       ctx.font = "bold 14px monospace";
       ctx.textAlign = "left";
+      ctx.save(); this.letraMaior(ctx, (p.x * P + 8) * ESC, p.y * P * ESC - 18);
       const linhas = p.setas.map((s) => `${SETA[s.dir]} ${s.nome}`);
       const larg = Math.max(...linhas.map((l) => ctx.measureText(l).width)) + 16, alt = linhas.length * 18 + 10;
       const X = (p.x * P + 8) * ESC - larg / 2, Y = p.y * P * ESC - alt - 18;
@@ -1383,20 +1386,21 @@ export class Mapa {
       ctx.strokeStyle = "#c08a4c"; ctx.lineWidth = 3; ctx.strokeRect(X + 1.5, Y + 1.5, larg - 3, alt - 3);
       ctx.fillStyle = "#f4e2c0";
       linhas.forEach((l, i) => ctx.fillText(l, X + 8, Y + 22 + i * 18));
-      ctx.globalAlpha = 1;
+      ctx.restore(); ctx.globalAlpha = 1;
     }
   }
 
+  letraMaior(ctx, x, y) { if (aj.letra > 1) { ctx.translate(x, y); ctx.scale(aj.letra, aj.letra); ctx.translate(-x, -y); } } // balões seguem o tamanho das letras
   // ---------- murais: o bilhete que o jogador deixou em cada região ----------
-  porBilhetes(notas) { this.bilhetes = new Map(notas.filter((n) => n.lugar).map((n) => [n.lugar, n])); this.finos.pegar("muralCheio"); this.finos.pegar("muralVazio"); }
+  porBilhetes(notas) { this.bilhetes = new Map(); for (const n of notas) if (n.lugar) this.bilhetes.set(n.lugar, [...(this.bilhetes.get(n.lugar) || []), n]); this.finos.pegar("muralCheio"); this.finos.pegar("muralVazio"); }
   muralPerto(pos) { return this.murais.find((m) => Math.max(Math.abs(m.x - pos.x), Math.abs(m.y - pos.y)) <= 1); }
   linhasDoBilhete(m, larg = 30) { // o título e o começo do texto, quebrados para caber no balão
-    const n = this.bilhetes.get(m.lugar);
+    const n = this.bilhetes.get(m.lugar)?.[0];
     if (!n) return null;
     if (n.linhas) return n.linhas;
     const l = [""];
     for (let p of n.texto.split(/\s+/)) while (p) { const c = p.slice(0, larg); p = p.slice(larg); if (l.at(-1) && l.at(-1).length + 1 + c.length > larg) l.push(c); else l[l.length - 1] += (l.at(-1) ? " " : "") + c; }
-    return (n.linhas = [n.titulo.length > larg ? n.titulo.slice(0, larg - 1) + "…" : n.titulo, ...l.slice(0, 4).map((x, i) => (i === 3 && l.length > 4 ? x.slice(0, larg - 1) + "…" : x)).filter(Boolean)]);
+    return (n.linhas = [n.titulo.length > larg ? n.titulo.slice(0, larg - 1) + "…" : n.titulo, ...l.slice(0, 4).map((x, i) => (i === 3 && l.length > 4 ? x.slice(0, larg - 1) + "…" : x)).filter(Boolean), ...(nomeDe(n.autor) ? [`— ${nomeDe(n.autor)}`] : [])]);
   }
   desenharBilhete() {
     const ctx = this.ctx;
@@ -1407,8 +1411,9 @@ export class Mapa {
     }
   }
   balaoDoMural(ctx, m, meio, base, alfa, perto) { // também usado na primeira pessoa
-    const papel = this.linhasDoBilhete(m), linhas = papel ?? [`Mural: ${m.lugar}`], dica = perto ? (papel ? `${this.teclaE ?? "E"} · ler ou mudar` : `${this.teclaE ?? "E"} · deixar um bilhete`) : null;
-    ctx.save(); ctx.globalAlpha = alfa; ctx.textAlign = "left";
+    const todos = this.bilhetes.get(m.lugar) || [], mais = todos.length - 1, meu = todos.some((n) => !n.autor || n.autor === this.heroi);
+    const papel = this.linhasDoBilhete(m), linhas = papel ? (mais > 0 ? [...papel, `+ ${mais} ${mais > 1 ? "respostas" : "resposta"}`] : papel) : [`Mural: ${m.lugar}`], dica = perto ? (papel ? `${this.teclaL ?? "L"} · ler   ${this.teclaE ?? "E"} · ${meu ? "mudar" : "responder"}` : `${this.teclaE ?? "E"} · deixar um bilhete`) : null;
+    ctx.save(); this.letraMaior(ctx, meio, base); ctx.globalAlpha = alfa; ctx.textAlign = "left";
     const fonte = (i) => (i ? "14px" : "bold 15px") + ' Georgia, "Noto Serif", serif';
     const larg = Math.max(...linhas.map((l, i) => { ctx.font = fonte(i); return ctx.measureText(l).width; }), dica ? dica.length * 7.3 : 0) + 24, alt = linhas.length * 19 + (dica ? 20 : 0) + 14, X = Math.round(meio - larg / 2), Y = Math.round(base - alt);
     ctx.fillStyle = "rgba(30,16,8,.35)"; ctx.fillRect(X + 4, Y + 5, larg, alt);
@@ -1436,7 +1441,7 @@ export class Mapa {
       let f = this.fileiras.get(y);
       if (!f) this.fileiras.set(y, f = { cv: this.livres?.pop() || document.createElement("canvas"), t: -9, X: 1e9, tem: false });
       const fora = camX < f.X || camX + this.w > f.X + f.cv.width || f.cv.width !== larg;
-      if (fora || ((t < f.t || t - f.t > 0.09) && vez > 0)) { vez--; this.pintarFileira(f, x0 - 2, y, larg, t); }
+      if (fora || ((t < f.t || t - f.t > qual().grama) && vez > 0)) { vez--; this.pintarFileira(f, x0 - 2, y, larg, t); }
       if (f.tem) this.ctx.drawImage(f.cv, f.X, y * T);
     }
   }

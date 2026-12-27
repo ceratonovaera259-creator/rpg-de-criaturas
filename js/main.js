@@ -13,8 +13,9 @@ import { FichaCriatura } from "./ficha.js";
 import { guardarFoto } from "./fotos.js";
 import { spriteCriatura } from "./sprites.js";
 import { Inicio } from "./inicio.js";
-import { heroiEscolhido } from "./escolha.js";
+import { comNome, heroiEscolhido, nomeHeroi } from "./escolha.js";
 import { HEROIS } from "./herois.js";
+import { aj, aoMudar, nomeTecla, qual, traduzir } from "./ajustes.js";
 
 const $ = (id) => document.getElementById(id);
 const som = new Som();
@@ -55,11 +56,11 @@ function alternarVisao() {
   pararDirecoes();
   // Parte 9: no celular a primeira pessoa ainda trava de vez em quando, então por enquanto ela é só do PC
   if (!fp.ativa && modoToque) { avisar("A primeira pessoa por enquanto é só no computador. No celular ela volta numa próxima atualização!"); return; }
-  if (fp.ativa) { fp.desligar(); avisar("Visão de cima (V para voltar à primeira pessoa)"); }
+  if (fp.ativa) { fp.desligar(); avisar(`Visão de cima (${nomeTecla("V")} para voltar à primeira pessoa)`); }
   else {
     fp.ligar();
     avisar(modoToque ? "Primeira pessoa! O analógico anda, arraste o dedo na tela para olhar (pra cima e pra baixo também), pinça com dois dedos dá zoom. Botão V volta para a visão de cima."
-      : "Primeira pessoa! W/S andam, A/D vão de lado, mouse ou setas viram. Mouse ou PageUp/PageDown olham pra cima e pra baixo, rodinha ou +/- dão zoom. V volta para a visão de cima.");
+      : `Primeira pessoa! ${nomeTecla("W")}/${nomeTecla("S")} andam, ${nomeTecla("A")}/${nomeTecla("D")} vão de lado, mouse ou setas viram. Mouse ou PageUp/PageDown olham pra cima e pra baixo, rodinha ou +/- dão zoom. ${nomeTecla("V")} volta para a visão de cima.`);
   }
   document.documentElement.classList.toggle("primeira", fp.ativa);
 }
@@ -293,11 +294,18 @@ function alternarTime() {
 
 // ---------- Celular / tablet ----------
 let modoToque = false;
-const tecla = (t) => (modoToque ? `botão ${t}` : t);
+const tecla = (t) => (modoToque ? `botão ${t}` : nomeTecla(t));
+function mostrarTeclas() { // os textos da tela seguem as teclas escolhidas nas configurações
+  const T = nomeTecla;
+  $("hud-teclas").textContent = `${T("w")}${T("a")}${T("s")}${T("d")} · ${T("e")} fala · ${T("f")} foto · ${T("j")} diário · ${T("t")} time · ${T("b")} bolsa · ${T("c")} casaco · ${T("p")} herói · ${T("m")} som · ${T("v")} visão`;
+  mapa.teclaE = tecla("E"); mapa.teclaL = tecla("L");
+}
+aoMudar((k) => { if (k === "teclas") { pararDirecoes(); mostrarTeclas(); } });
+mostrarTeclas();
 function ligarModoToque() {
   if (modoToque) return;
   modoToque = true;
-  mapa.teclaE = tecla("E");
+  mapa.teclaE = tecla("E"); mapa.teclaL = tecla("L");
   document.documentElement.classList.add("toque");
   fp.ligarToque($("tela"));
   ajustarEscala();
@@ -346,6 +354,7 @@ addEventListener("orientationchange", () => setTimeout(ajustarEscala, 200));
 }
 $("bt-time").onclick = alternarTime;
 $("bt-falar").onclick = () => { som.iniciar(); falar(); };
+$("bt-ler").onclick = () => { som.iniciar(); lerMural(); };
 $("bt-foto").onclick = () => { som.iniciar(); tirarFoto(); };
 $("bt-diario").onclick = () => { som.iniciar(); alternarDiario(); };
 $("bt-visao").onclick = () => { som.iniciar(); alternarVisao(); };
@@ -368,26 +377,34 @@ addEventListener("keydown", (e) => {
     if (e.key === "Escape") return ficha.fechar();
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); return ficha.mudar(e.key === "ArrowLeft" ? -1 : 1); }
   }
-  if ((e.key === "m" || e.key === "M") && !e.repeat) return alternarSom();
-  if ((e.key === "c" || e.key === "C") && !e.repeat && !batalha.ativa) return alternarSobretudo();
+  const k = traduzir(e); // a tecla que o jogador escolheu vira a de fábrica
+  if (diario.lendo) { // lendo um mural: L ou Esc fecham, E passa para a escrita; as setas rolam o texto
+    if (e.repeat) return;
+    if (k === "l" || e.key === "Escape") return diario.fecharLeitor();
+    if (k === "e") { e.preventDefault(); diario.editarLido(); }
+    return;
+  }
+  if (k === "m" && !e.repeat) return alternarSom();
+  if (k === "c" && !e.repeat && !batalha.ativa) return alternarSobretudo();
   if (conversa) { // conversando: E/Enter/Espaço avançam, Esc fecha
-    if (["e", "E", "Enter", " "].includes(e.key) && !e.repeat) { e.preventDefault(); botaoPrincipal(); }
+    if (["e", "Enter", " "].includes(k) && !e.repeat) { e.preventDefault(); botaoPrincipal(); }
     else if (e.key === "Escape") fecharDialogo();
     return;
   }
-  if ((e.key === "e" || e.key === "E") && !e.repeat) { e.preventDefault(); return falar(); } // sem isso, o "e" iria parar dentro do bilhete
-  if ((e.key === "f" || e.key === "F") && !e.repeat) return tirarFoto();
-  if ((e.key === "j" || e.key === "J") && !e.repeat) return alternarDiario();
-  if ((e.key === "v" || e.key === "V") && !e.repeat && !menuAberto && !bolsa.aberta && !diario.aberto) return alternarVisao();
-  if ((e.key === "p" || e.key === "P") && !e.repeat) return abrirPersonagens();
+  if (k === "e" && !e.repeat) { e.preventDefault(); return falar(); } // sem isso, o "e" iria parar dentro do bilhete
+  if (k === "l" && !e.repeat) return lerMural();
+  if (k === "f" && !e.repeat) return tirarFoto();
+  if (k === "j" && !e.repeat) return alternarDiario();
+  if (k === "v" && !e.repeat && !menuAberto && !bolsa.aberta && !diario.aberto) return alternarVisao();
+  if (k === "p" && !e.repeat) return abrirPersonagens();
   if (e.key === "Escape" && diario.aberto) return diario.fechar();
-  const dir = TECLAS[e.key];
+  const dir = TECLAS[k];
   if (dir) {
     e.preventDefault();
     if (!teclasDirecao.includes(dir)) teclasDirecao.push(dir);
-  } else if (e.key === "t" || e.key === "T") {
+  } else if (k === "t") {
     alternarTime();
-  } else if ((e.key === "b" || e.key === "B") && !e.repeat) {
+  } else if (k === "b" && !e.repeat) {
     alternarBolsa();
   } else if (e.key === "Escape" && bolsa.aberta) {
     bolsa.fechar();
@@ -399,7 +416,7 @@ addEventListener("keydown", (e) => {
   }
 });
 addEventListener("keyup", (e) => {
-  const i = teclasDirecao.indexOf(TECLAS[e.key]);
+  const i = teclasDirecao.indexOf(TECLAS[traduzir(e)]);
   if (i >= 0) teclasDirecao.splice(i, 1);
 });
 addEventListener("blur", pararDirecoes);
@@ -439,7 +456,7 @@ function abrirTime() {
       const g = cv.getContext("2d"), c = estado.time[i];
       if (!c) return;
       g.imageSmoothingEnabled = false; g.clearRect(0, 0, 84, 84);
-      g.drawImage(spriteCriatura(c.especie, D.criaturas[c.especie], 42, c.hp > 0 ? (q + i) % 2 : 0), 0, 0, 84, 84);
+      g.drawImage(spriteCriatura(c.especie, D.criaturas[c.especie], 84, c.hp > 0 ? (q + i) % 2 : 0), 0, 0, 84, 84);
     });
     antes = q;
     abrirTime.raf = requestAnimationFrame(passo);
@@ -456,6 +473,13 @@ $("time-fechar").onclick = fecharTime;
 
 // ---------- Beta 3.0: conversar com os moradores ----------
 let conversa = null; // { d: diálogo do servidor, i: fala atual, npc }
+function lerMural() { // tecla L: só leitura
+  if (!estado || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.ocupando) return;
+  const mural = mapa.muralPerto(mapa.pos);
+  if (!mural) return avisar(`Chegue do lado de um mural para ler (${tecla("L")}).`);
+  pararDirecoes();
+  if (!diario.abrirLeitor(mural.lugar)) avisar(`Este mural está vazio. Aperte ${tecla("E")} para deixar um bilhete.`);
+}
 async function falar() {
   if (conversa) return botaoPrincipal();
   if (!estado || ocupado || batalha.ativa || menuAberto || bolsa.aberta || diario.ocupando) return;
@@ -518,11 +542,11 @@ function abrirDialogo(d) {
 function mostrarFala() {
   const { d, i } = conversa, ultima = i >= d.falas.length - 1;
   som.tocar("fala", 0.7);
-  $("dialogo-texto").textContent = d.falas[i];
+  $("dialogo-texto").textContent = comNome(d.falas[i]);
   const lista = $("dialogo-lista"), botoes = $("dialogo-botoes");
   let itens = [];
   if (ultima && d.oferta) itens = [`📜 ${d.titulo}: ${d.resumo}`];
-  else if (ultima && d.recompensa) itens = d.recompensa;
+  else if (ultima && d.recompensa) itens = d.recompensa.map(comNome);
   else if (ultima && d.progresso) itens = [`📜 ${d.titulo}`, ...d.progresso];
   lista.replaceChildren(...itens.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   lista.classList.toggle("oculto", !itens.length);
@@ -584,6 +608,8 @@ async function tirarFoto() {
   g.imageSmoothingEnabled = false;
   if (fp.ativa) g.drawImage(fp.baixo, 0, 0, fp.baixo.width, fp.baixo.height, 0, 0, c.width, c.height); // a foto sem a mira e o minimapa
   else g.drawImage($("tela"), 0, 0, 960, 720, 0, 0, c.width, c.height);
+  const colar = fosseis.length ? Object.assign(document.createElement("canvas"), { width: 480, height: 360 }) : null; // cópia pequena para o diário
+  colar?.getContext("2d").drawImage(c, ...(fp.ativa ? [0, 0, 960, 720] : [144, 108, 672, 504]), 0, 0, 480, 360); // na visão de cima, mais de perto
   const nomes = [...new Set([...vistos.map((v) => nomeAlvo(v.alvo)), ...(fosseis.length ? ["Fóssil gigante"] : [])])];
   pol.querySelector("span").textContent = nomes.length ? nomes.slice(0, 2).join(" e ") : "Só paisagem";
   // guarda a foto na galeria do celular ou na pasta de fotos do PC, com ou sem missão
@@ -602,6 +628,8 @@ async function tirarFoto() {
       const r = await api.foto(alvos);
       novos.forEach((v) => fotografados.add(v.ref));
       aplicarEstado(r.estado);
+      const lugar = mapa.ambiente.regiao, paginas = colar ? await diario.registrarFosseis(fosseis, colar.toDataURL("image/jpeg", 0.82), moradores.fosseis, lugar) : 0;
+      if (paginas) r.eventos.push(`📓 Fóssil registrado nas anotações do ${nomeHeroi()}!`);
       if (r.eventos.length) { som.tocar("missao", 0.5); avisar(r.eventos.join(" ")); }
     }
   } catch (e) {
@@ -682,6 +710,7 @@ window.voltarDoCelular = () => {
   if (inicio.naCapa) return false;
   if (!$("sair").classList.contains("oculto")) { $("sair").classList.add("oculto"); return true; }
   if (conversa) { fecharDialogo(); return true; }
+  if (diario.lendo) { diario.fecharLeitor(); return true; }
   if (diario.editando) { diario.fecharEditor(); return true; }
   if (diario.aberto) { diario.fechar(); return true; }
   if (bolsa.aberta) { bolsa.fechar(); return true; }
@@ -716,6 +745,8 @@ if (localStorage.getItem("rpg-versao") !== D.versao) {
 // ---------- Loop ----------
 let anterior = performance.now();
 function quadro(agora) {
+  const limite = qual().quadros; // qualidade Baixa: 30 desenhos por segundo
+  if (limite && agora - anterior < 1000 / limite - 4) { requestAnimationFrame(quadro); return; }
   const dt = Math.max(0, Math.min(0.05, (agora - anterior) / 1000)); // o 1º quadro pode vir "antes" do relógio
   anterior = agora;
   const semControle = !estado || inicio.naCapa || inicio.aberto || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.ocupando || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
@@ -732,6 +763,7 @@ function quadro(agora) {
   batalhaAntes = batalha.ativa;
   vigiarRegiao(agora);
   $("bt-falar").classList.toggle("perto", !!(estado && (moradores.perto(mapa.pos) || mapa.muralPerto(mapa.pos))));
+  $("bt-ler").classList.toggle("oculto", !(estado && mapa.bilhetes?.has(mapa.muralPerto(mapa.pos)?.lugar)));
   document.documentElement.classList.toggle("controles-off", semControle);
   if (semControle && dirToque) pararDirecoes();
   tentarPasso();
