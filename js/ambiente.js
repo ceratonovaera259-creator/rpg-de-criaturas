@@ -1643,12 +1643,28 @@ export class Ambiente {
   }
 
   // ---------- Floresta Sombria: névoa baixa e olhos no escuro ----------
+  // A névoa anda bem devagar: basta refazer 15 vezes por segundo (ou se a câmera sair da parte pronta).
+  // Ela fica presa ao mundo, com sobra em volta, então andar não a faz tremer. Devolve false se é hora de refazer.
+  nevoaPronta(cv, t) {
+    const n = cv?.feita, c = this.m.cam, C = 4;
+    if (!n || t < n.t || t - n.t > 0.066 || c.x < (n.x0 + 0.5) * C || c.y < (n.y0 + 0.5) * C
+      || c.x + c.w > (n.x0 + cv.width - 0.5) * C || c.y + c.h > (n.y0 + cv.height - 0.5) * C) return false;
+    if (n.algum) this.porNevoa(cv);
+    return true;
+  }
+  porNevoa(cv) {
+    const ctx = this.m.ctx, C = 4, { x0, y0 } = cv.feita;
+    ctx.imageSmoothingEnabled = true; // névoa macia
+    ctx.drawImage(cv, x0 * C * 3, y0 * C * 3, cv.width * C * 3, cv.height * C * 3);
+    ctx.imageSmoothingEnabled = false;
+  }
+
   desenharNevoa(t) {
     const k = this.pesos.floresta;
-    if (k < 0.05) return;
+    if (k < 0.05 || this.nevoaPronta(this.nevoa, t)) return;
     const m = this.m, c = m.cam, C = 4; // uma "célula" de névoa a cada 4 pixels de arte
-    const x0 = Math.floor(c.x / C) - 1, y0 = Math.floor(c.y / C) - 1;
-    const w = Math.ceil(c.w / C) + 3, hh = Math.ceil(c.h / C) + 3;
+    const x0 = Math.floor(c.x / C) - 3, y0 = Math.floor(c.y / C) - 3;
+    const w = Math.ceil(c.w / C) + 7, hh = Math.ceil(c.h / C) + 7;
     if (!this.nevoa || this.nevoa.width !== w || this.nevoa.height !== hh) {
       this.nevoa = document.createElement("canvas");
       this.nevoa.width = w; this.nevoa.height = hh;
@@ -1666,10 +1682,8 @@ export class Ambiente {
       }
     }
     nctx.putImageData(img, 0, 0);
-    const ctx = m.ctx;
-    ctx.imageSmoothingEnabled = true; // névoa macia
-    ctx.drawImage(this.nevoa, x0 * C * 3, y0 * C * 3, w * C * 3, hh * C * 3);
-    ctx.imageSmoothingEnabled = false;
+    this.nevoa.feita = { t, x0, y0, algum: true };
+    this.porNevoa(this.nevoa);
   }
 
   // Névoa das terras novas: enxofre vermelho nas Trilhas Demoníacas, fumaça escura no Reino
@@ -1677,10 +1691,11 @@ export class Ambiente {
   desenharNevoaZona(cfg, t) {
     const k = this.pesos[cfg.peso] || 0;
     if (k < 0.05) return;
-    const m = this.m, c = m.cam, C = 4;
-    const x0 = Math.floor(c.x / C) - 1, y0 = Math.floor(c.y / C) - 1;
-    const w = Math.ceil(c.w / C) + 3, hh = Math.ceil(c.h / C) + 3;
     this.nevoas ??= {};
+    if (this.nevoaPronta(this.nevoas[cfg.zona], t)) return;
+    const m = this.m, c = m.cam, C = 4;
+    const x0 = Math.floor(c.x / C) - 3, y0 = Math.floor(c.y / C) - 3;
+    const w = Math.ceil(c.w / C) + 7, hh = Math.ceil(c.h / C) + 7;
     let cv = this.nevoas[cfg.zona];
     if (!cv || cv.width !== w || cv.height !== hh) {
       cv = this.nevoas[cfg.zona] = document.createElement("canvas");
@@ -1700,12 +1715,10 @@ export class Ambiente {
         algum = true;
       }
     }
+    cv.feita = { t, x0, y0, algum };
     if (!algum) return;
     nctx.putImageData(img, 0, 0);
-    const ctx = m.ctx;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(cv, x0 * C * 3, y0 * C * 3, w * C * 3, hh * C * 3);
-    ctx.imageSmoothingEnabled = false;
+    this.porNevoa(cv);
   }
 
   vigiarOlhos(dt) {

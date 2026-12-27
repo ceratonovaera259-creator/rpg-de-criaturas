@@ -667,6 +667,7 @@ if (salvo) {
   $("barras").classList.remove("oculto");
   if (salvo.batalha) { batalha.regiao = mapa.ambiente.regiao; batalha.abrir(salvo, ["A batalha continua!"]); }
 } else {
+  mapa.posicionar(...D.mapa.inicio, true); // já prepara o chão da Clareira enquanto ele escolhe
   mostrarEscolha();
 }
 
@@ -732,4 +733,5 @@ function quadro(agora) {
   requestAnimationFrame(quadro);
 }
 requestAnimationFrame(quadro);
+await mapa.esperarChao(); // o chão em volta pronto antes de abrir
 await inicio.abrirJogo(); // a tela de geração dá lugar ao jogo

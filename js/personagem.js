@@ -578,8 +578,29 @@ export function pintar(op) {
 
 // ---------- quadros prontos (guardados para não redesenhar) ----------
 const cache = new Map();
+// Os quadros do andar ficam à parte (nunca são descartados) e são preparados antes de precisar (pintor.js)
+const andar = new Map();
+const opAndar = (q) => ({ passo: q / 12, fase: (q / 6) % 1, vento: 1.3 });
+let listaAndar = { de: null, quadros: [] };
+export function quadrosDoAndar(heroi, sobretudo, dir) { // os 48, começando pelo lado em que ele está
+  const de = `${heroi}|${!!sobretudo}|${dir}`;
+  if (listaAndar.de !== de) {
+    const lados = [dir, ...["baixo", "direita", "esquerda", "cima"].filter((d) => d !== dir)], quadros = [];
+    for (const d of lados) for (let q = 0; q < 12; q++) quadros.push({ chave: `${heroi}|${!!sobretudo}|${d}|p${q}`, op: { heroi, dir: d, sobretudo: !!sobretudo, piscando: false, ...opAndar(q) } });
+    listaAndar = { de, quadros };
+    const quem = `${heroi}|${!!sobretudo}|`;
+    for (const k of andar.keys()) if (andar.size > 150 && !k.startsWith(quem)) andar.delete(k);
+  }
+  return listaAndar.quadros;
+}
+export const temAndar = (chave) => andar.has(chave);
+export function guardarAndar(chave, desenho) { andar.set(chave, paraCanvas(desenho)); }
+
 function quadro(op, chave) {
-  let c = cache.get(chave);
+  let c = andar.get(chave);
+  if (c) return c;
+  if (/\|p\d+$/.test(chave)) { guardarAndar(chave, pintar(op)); return andar.get(chave); }
+  c = cache.get(chave);
   if (c) { cache.delete(chave); cache.set(chave, c); return c; } // o mais usado fica no fim
   c = paraCanvas(pintar(op));
   cache.set(chave, c);
@@ -640,12 +661,12 @@ function poseElemento(nome, t) {
 export function desenharPersonagem(ctx, px, py, { heroi = "yanjiro", dir, passo = null, t, piscando = false, sobretudo = false, ocioso = null, escala = 3, chao = null }) {
   const e = escala, cx = px + 8 * e, base = py + 16 * e - 2;
   const nome = passo === null ? ocioso?.nome : null, f = nome ? ocioso.forca() : 0;
-  const op = { heroi, dir, sobretudo, piscando }, quem = `${heroi}|${sobretudo}`;
+  const op = { heroi, dir, sobretudo, piscando }, quem = `${heroi}|${!!sobretudo}`;
   const pose = nome && ELEMENTOS[nome] ? poseElemento(nome, Math.floor(ocioso.t * 12) / 12) : null;
   let chave, desce = 0;
   if (passo !== null) {
     const q = Math.floor(passo * 12) % 12;
-    Object.assign(op, { passo: q / 12, fase: (q / 6) % 1, vento: 1.3 });
+    Object.assign(op, opAndar(q));
     chave = `${quem}|${dir}|p${q}`;
   } else if (nome === "diario") { // ele se vira para a tela e consulta as anotações
     const q = Math.floor(ocioso.t * 12);

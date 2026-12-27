@@ -56,7 +56,7 @@ export class Som {
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const ctx = (this.ctx = new AC());
+    const ctx = (this.ctx = new AC({ latencyHint: 0.06 })); // folga de 60 ms: o som não picota quando o processador está ocupado
     const comp = ctx.createDynamicsCompressor();
     comp.connect(ctx.destination);
     this.mestre = ctx.createGain();
@@ -142,11 +142,17 @@ export class Som {
   criarRuido(marrom) {
     const ctx = this.ctx, n = ctx.sampleRate * 3;
     const buf = ctx.createBuffer(1, n, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    let ultimo = 0;
-    for (let i = 0; i < n; i++) {
+    const d = buf.getChannelData(0), sobra = marrom ? Math.floor(ctx.sampleRate * 0.1) : 0;
+    let ultimo = 0, antes = null;
+    for (let i = -sobra; i < n; i++) {
       const b = Math.random() * 2 - 1;
-      if (marrom) { ultimo = (ultimo + 0.02 * b) / 1.02; d[i] = ultimo * 3.5; } else d[i] = b;
+      if (marrom) ultimo = (ultimo + 0.02 * b) / 1.02;
+      const v = marrom ? ultimo * 3.5 : b;
+      if (i >= 0) d[i] = v; else d[n + i] = v; // guarda o que vem antes do começo...
+      if (i >= n - sobra) { // ...e o fim vai virando ele aos poucos: repete sem estalo na emenda
+        const k = (i - (n - sobra)) / sobra;
+        d[i] = v * Math.cos(k * Math.PI / 2) + antes[i - (n - sobra)] * Math.sin(k * Math.PI / 2);
+      } else if (i === -1) antes = d.slice(n - sobra);
     }
     return buf;
   }
@@ -292,7 +298,11 @@ export class Som {
       this.relogio = 0.25;
       const t = this.ctx.currentTime;
       for (const [nome, g] of Object.entries(this.camadas)) {
-        g.gain.setTargetAtTime(NIVEL_CAMADA[nome] * (pesos[nome] || 0), t, 0.6);
+        const alvo = NIVEL_CAMADA[nome] * (pesos[nome] || 0);
+        g.gain.setTargetAtTime(alvo, t, 0.6);
+        // a camada de uma região longe daqui é desligada depois de sumir: muda, ela ainda gastava processador
+        if (alvo > 0.0005) { g.quieta = 0; if (g.solta) { g.connect(this.amb); g.solta = false; } }
+        else if (!g.solta && (g.quieta = (g.quieta || 0) + 1) > 20) { g.disconnect(); g.solta = true; }
       }
     }
     if (this.abafado || this.mudo) return;
@@ -335,6 +345,7 @@ export class Som {
     const ctx = this.ctx, t = ctx.currentTime + em;
     const s = ctx.createBufferSource();
     s.buffer = marrom ? this.marrom : this.branco;
+    s.loop = true; // começa num ponto sorteado: sem repetir, os sons longos acabavam no meio
     const fil = this.filtro(tipo, f, q), g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + ataque);

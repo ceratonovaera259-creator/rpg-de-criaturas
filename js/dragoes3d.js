@@ -8,6 +8,7 @@
 // Feitos de cubinhos como os animais (bichos3d.js) e montados aos poucos, sem travar o jogo.
 
 import { montar, E, C, par, rgb, esc, mix, hash, TAU, desenhoDeLado } from "./bichos3d.js";
+import { encomendar } from "./oficina.js";
 
 const luz = (c) => [...c, 1];
 const CORES = [["#4a8ac8", "#8ac8f0", "#d0f0ff"], ["#3a6ab0", "#6a9ae0", "#b0d8ff"], ["#2a4a9a", "#4a72c8", "#8ab0f0"], ["#1a2a6a", "#2a4aa0", "#5a7ad8"],
@@ -150,6 +151,8 @@ function deserto(nivel, q) {
   return montar(pecas, 1 / 13, -Infinity);
 }
 
+export const montarDragao = (nivel, q) => (nivel === 4 || nivel === 5 ? deserto(nivel, q) : espiritual(nivel, q));
+
 // ---------- a classe ----------
 export class Dragoes3D {
   constructor() {
@@ -163,9 +166,8 @@ export class Dragoes3D {
       const k = nivel * 10 + qq;
       if (this.modelos.has(k)) continue;
       this.modelos.set(k, undefined);
-      this.fila.push([k, () => (nivel === 4 || nivel === 5 ? deserto(nivel, qq) : espiritual(nivel, qq))]);
+      encomendar("dragao", [nivel, qq], (r) => this.modelos.set(k, r), () => { this.fila.push([k, () => montarDragao(nivel, qq)]); this.rodar(); });
     }
-    this.rodar();
     return null;
   }
   rodar() {

@@ -7,6 +7,7 @@
 // Tudo é montado aos poucos (quando o navegador está folgado); até ficar pronto, aparece o desenho antigo.
 
 import { modelo, tubo, elipsoide } from "./voxels.js";
+import { encomendar } from "./oficina.js";
 
 const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -422,6 +423,7 @@ function fazer(nome, pose, v) {
 }
 const POSES = { p: { f: null }, b: { f: null, baixa: true }, d: { f: null, deitado: true } };
 for (let i = 0; i < QUADROS; i++) POSES["a" + i] = { f: i / QUADROS };
+export const montarBicho = (nome, pose, v) => fazer(nome, POSES[pose] || POSES.p, v);
 export const TEM_3D = new Set([...Object.keys(ESPECIES), ...Object.keys(AVES), ...Object.keys(PEQUENOS)]);
 const SEM_POSE = new Set(["pato", "picapau", "peixe"]); // estes só têm o jeito parado
 
@@ -445,17 +447,20 @@ export class Bichos3D {
     const chave = nome + ":" + pose + ":" + v;
     const m = this.modelos.get(chave);
     if (m !== undefined) return m;
-    if (!this.pedidos.has(chave)) { this.pedidos.add(chave); this.fila.push([chave, () => fazer(nome, POSES[pose] || POSES.p, v)]); this.rodar(); }
+    if (!this.pedidos.has(chave)) { this.pedidos.add(chave); this.encomendar("bicho", chave, [nome, pose, v], () => montarBicho(nome, pose, v)); }
     return null;
   }
   voo(tipo, asa) {
     const chave = "voo:" + tipo + ":" + asa;
     const m = this.modelos.get(chave);
     if (m !== undefined) return m;
-    if (!this.pedidos.has(chave)) { this.pedidos.add(chave); this.fila.push([chave, () => voador(tipo, asa)]); this.rodar(); }
+    if (!this.pedidos.has(chave)) { this.pedidos.add(chave); this.encomendar("voador", chave, [tipo, asa], () => voador(tipo, asa)); }
     return null;
   }
-  rodar() {
+  encomendar(tipo, chave, args, aqui) {
+    encomendar(tipo, args, (m) => this.modelos.set(chave, m), () => { this.fila.push([chave, aqui]); this.rodar(); });
+  }
+  rodar() { // sem a oficina: monta aqui mesmo, aos poucos
     if (this.rodando) return;
     this.rodando = true;
     const passo = (prazo) => {
@@ -538,4 +543,4 @@ function desenhoDeLado(m, nome, antigo, kFixo = 0) {
 }
 
 // peças e ajudantes usados também pelos seres (seres3d.js) e pelos dragões
-export { montar, E, C, par, lado, olhos, quadrupede, pelo, perna, rgb, esc, mix, hash, TAU, desenhoDeLado };
+export { voador, montar, E, C, par, lado, olhos, quadrupede, pelo, perna, rgb, esc, mix, hash, TAU, desenhoDeLado };

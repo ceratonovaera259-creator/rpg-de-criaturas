@@ -2,7 +2,7 @@
 //
 // Como funciona:
 // 1. Cada tile vira um "solo" (grama, areia, neve...).
-// 2. O chão do mapa inteiro é pintado pixel a pixel UMA vez numa imagem (o "fundo"),
+// 2. O chão é pintado pixel a pixel, em pedaços, numa linha separada do processador (pintor.js),
 //    com as bordas entre terrenos levemente onduladas, para não parecer um tabuleiro.
 // 3. A cada quadro, desenhamos por cima só o que se mexe (grama balançando, água,
 //    lava, brilhos) e os objetos altos (árvores, rochas, casas) na ordem certa
@@ -11,10 +11,12 @@ import { desenharPersonagem, Ocioso } from "./personagem.js"; // this.heroi: que
 import { criarArvores, MUSGO, RAIZ } from "./arvores.js";
 import { criarConstrucoes } from "./construcoes.js";
 import { luz } from "./dia.js";
+import { Pintor } from "./pintor.js";
 
 const P = 16;          // pixels de arte por tile
 const ESC = 3;         // ampliação
 const T = P * ESC;     // tamanho do tile na tela (48px)
+const GUARDADOS = 60;  // pedaços de chão guardados na memória (os mais longe são descartados)
 const CS = 256;        // o chão é pintado em pedaços de 256x256 pixels de arte (16x16 tiles), só quando aparecem
 
 // ---------- Ruído ----------
@@ -434,6 +436,17 @@ export class Mapa {
     this.iniciarFundo();
     this.especiais = this.acharEspeciais();
     this.placas = this.m.placas || [];
+    this.pintor = new Pintor(this);
+  }
+
+  // Um mapa só com o chão, sem tela nem desenhos (usado pelo pintor-trabalho.js)
+  static soChao(dadosMapa) {
+    const m = Object.create(Mapa.prototype);
+    m.m = dadosMapa;
+    m.fendas = new Map();
+    m.prepararSolo();
+    m.iniciarFundo();
+    return m;
   }
 
   posicionar(x, y, instantaneo = false) {
@@ -515,8 +528,8 @@ export class Mapa {
     X = Math.max(0, Math.min(this.L - 1, X | 0));
     Y = Math.max(0, Math.min(this.A - 1, Y | 0));
     const ci = ((Y / CS) | 0) * this.ncx + ((X / CS) | 0);
-    const s = this.soloPedacos[ci] || this.calcularSolo(ci);
-    return s[(Y % CS) * CS + (X % CS)];
+    const s = this.soloPedacos[ci];
+    return s ? s[(Y % CS) * CS + (X % CS)] : this.soloDoPixel(X, Y); // pedaço ainda não pronto: calcula só este pixel
   }
 
   calcularSolo(ci) {
@@ -529,8 +542,23 @@ export class Mapa {
     return s;
   }
 
+  // Tile cercado só pelo mesmo chão: todos os pixels dele são desse solo (sem bordas para calcular). -1 se não for.
+  soloLiso(tx, ty) {
+    this.lisos ??= new Int8Array(this.m.largura * this.m.altura).fill(-2);
+    const k = ty * this.m.largura + tx;
+    if (this.lisos[k] !== -2) return this.lisos[k];
+    const s = this.soloT[ty][tx];
+    let liso = s !== LA && s !== CA && tx > 0 && ty > 0 && tx < this.m.largura - 1 && ty < this.m.altura - 1;
+    for (let dy = -1; liso && dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (this.soloT[ty + dy][tx + dx] !== s || ".L=M".includes(this.tile(tx + dx, ty + dy))) { liso = false; break; }
+    }
+    return (this.lisos[k] = liso ? s : -1);
+  }
+
   // Qual solo fica num pixel (com bordas onduladas entre terrenos)
   soloDoPixel(X, Y) {
+    const liso = this.soloLiso(X >> 4, Y >> 4);
+    if (liso >= 0) return liso;
     const larg = this.m.largura, alt = this.m.altura;
     const amostra = (wx, wy) => {
       const tx = Math.max(0, Math.min(larg - 1, Math.floor(wx / P)));
@@ -578,9 +606,36 @@ export class Mapa {
     return g;
   }
 
-  // Pinta um pedaço do chão (cores, sombras, enfeites, pontes, ruínas e rachaduras)
+  // Um pedaço pronto para desenhar (se ainda não existe, pinta na hora: só quando não há o pintor)
   pedaco(ci) {
-    if (this.pedacos[ci]) return this.pedacos[ci];
+    if (!this.pedacos[ci]) { const { w, h: hh, cores } = this.pintarPedaco(ci); this.guardarPedaco(ci, new ImageData(cores, w, hh)); }
+    return this.pedacos[ci];
+  }
+
+  guardarPedaco(ci, img, solo = null) {
+    if (solo) this.soloPedacos[ci] = solo;
+    if (this.pedacos[ci]) return;
+    const c = document.createElement("canvas");
+    c.width = img.width; c.height = img.height;
+    c.getContext("2d").putImageData(img, 0, 0);
+    this.pedacos[ci] = c;
+    this.prontos ??= new Set();
+    this.prontos.add(ci);
+    if (this.prontos.size <= GUARDADOS) return;
+    const px = (this.vis.x * P) / CS - 0.5, py = (this.vis.y * P) / CS - 0.5; // joga fora o mais longe do jogador
+    let longe = ci, maior = -1;
+    for (const k of this.prontos) {
+      const d = Math.hypot((k % this.ncx) - px, Math.floor(k / this.ncx) - py);
+      if (d > maior) { maior = d; longe = k; }
+    }
+    this.pedacos[longe].width = 0; // devolve a memória já
+    this.pedacos[longe] = null;
+    this.prontos.delete(longe);
+  }
+
+  // Pinta os pixels de um pedaço do chão (cores, sombras, enfeites, pontes, ruínas e rachaduras)
+  pintarPedaco(ci) {
+    if (!this.soloPedacos[ci]) this.calcularSolo(ci);
     const X0 = (ci % this.ncx) * CS, Y0 = Math.floor(ci / this.ncx) * CS;
     const w = Math.min(CS, this.L - X0), hh = Math.min(CS, this.A - Y0);
     const em = (X, Y) => this.soloEm(X, Y);
@@ -593,7 +648,7 @@ export class Mapa {
       }
       return 4;
     };
-    const img = new ImageData(w, hh), d = img.data;
+    const d = new Uint8ClampedArray(w * hh * 4);
     for (let j = 0; j < hh; j++) {
       for (let i = 0; i < w; i++) {
         const X = X0 + i, Y = Y0 + j;
@@ -632,11 +687,39 @@ export class Mapa {
     if (perto(this.m.ruinas, 5 * P)) this.pintarRuinas(pintar);
     if (perto(this.m.ossada, 3 * P)) this.pintarOssada(pintar);
     for (const [X, Y, miolo] of this.rachas.get(ci) || []) pintar(X, Y, miolo ? [122, 30, 10] : RACHA);
-    const c = document.createElement("canvas");
-    c.width = w; c.height = hh;
-    c.getContext("2d").putImageData(img, 0, 0);
-    this.pedacos[ci] = c;
-    return c;
+    return { w, h: hh, cores: d };
+  }
+
+  // Pedaços em volta da tela que ainda faltam, começando pelos que estão na frente de quem anda
+  faltamEmVolta(i0, i1, j0, j1) {
+    const [vx, vy] = { cima: [0, -1], baixo: [0, 1], esquerda: [-1, 0], direita: [1, 0] }[this.dir] || [0, 0];
+    const px = (this.vis.x * P) / CS - 0.5 + vx, py = (this.vis.y * P) / CS - 0.5 + vy, lista = [];
+    for (let j = Math.max(0, j0); j <= Math.min(this.ncy - 1, j1); j++) {
+      for (let i = Math.max(0, i0); i <= Math.min(this.ncx - 1, i1); i++) {
+        const ci = j * this.ncx + i;
+        if (!this.pedacos[ci]) lista.push([Math.hypot(i - px, j - py), ci]);
+      }
+    }
+    return lista.sort((a, b) => a[0] - b[0]).map((l) => l[1]);
+  }
+
+  // Um pedaço que o pintor ainda não terminou (raro: só ao aparecer de repente longe dali): cor lisa por um instante
+  chaoProvisorio(i, j, camX, camY) {
+    const ctx = this.ctx;
+    for (let ty = j * 16; ty < (j + 1) * 16; ty++) for (let tx = i * 16; tx < (i + 1) * 16; tx++) {
+      const X = tx * T - camX, Y = ty * T - camY;
+      if (X <= -T || Y <= -T || X >= this.w || Y >= this.h || !this.dentro(tx, ty)) continue;
+      const [r, g, b] = CORES[this.soloT[ty][tx]][1];
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(X, Y, T, T);
+    }
+  }
+
+  // Durante a tela "Gerando o mundo": espera o chão em volta e o andar do personagem ficarem prontos
+  async esperarChao(limite = 8000) {
+    const ate = performance.now() + limite;
+    await new Promise((ok) => setTimeout(ok, 60));
+    while (this.pintor.vivo && (this.faltando !== 0 || this.pintor.pedidos.size) && performance.now() < ate) await new Promise((ok) => setTimeout(ok, 40));
   }
 
   // Pinta com antecedência um pedaço vizinho ainda não pintado, quando o navegador estiver folgado
@@ -1134,14 +1217,21 @@ export class Mapa {
     const ax = camX / ESC, ay = camY / ESC;
     const i0 = Math.floor(ax / CS), i1 = Math.floor((ax + this.w / ESC - 1) / CS);
     const j0 = Math.floor(ay / CS), j1 = Math.floor((ay + this.h / ESC - 1) / CS);
+    const naTela = []; // pedaços visíveis que ainda faltam
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
         if (i < 0 || j < 0 || i >= this.ncx || j >= this.ncy) continue;
-        const pc = this.pedaco(j * this.ncx + i);
+        const ci = j * this.ncx + i;
+        if (!this.pedacos[ci] && this.pintor.vivo) { naTela.push(ci); this.chaoProvisorio(i, j, camX, camY); continue; }
+        const pc = this.pedaco(ci);
         ctx.drawImage(pc, i * CS * ESC - camX, j * CS * ESC - camY, pc.width * ESC, pc.height * ESC);
       }
     }
-    this.adiantarPedacos(i0 - 1, i1 + 1, j0 - 1, j1 + 1);
+    if (this.pintor.vivo) {
+      const emVolta = this.faltamEmVolta(i0 - 1, i1 + 1, j0 - 1, j1 + 1);
+      this.faltando = emVolta.length;
+      this.pintor.passar(naTela, emVolta);
+    } else this.adiantarPedacos(i0 - 1, i1 + 1, j0 - 1, j1 + 1);
 
     ctx.save();
     ctx.translate(-camX, -camY);
@@ -1220,6 +1310,23 @@ export class Mapa {
 
   px(X, Y, w = 1, hh = 1) {
     this.ctx.fillRect(X * ESC, Y * ESC, w * ESC, hh * ESC);
+  }
+
+  // Onde ficam os tufos de grama de um tile (sempre os mesmos: a conta é feita uma vez só)
+  tufosDe(x, y, g) {
+    this.tufos ??= new Map();
+    const k = y * this.m.largura + x;
+    let lista = this.tufos.get(k);
+    if (lista) return lista;
+    lista = [];
+    for (let i = 0; i < 3; i++) {
+      if (h(x, y, 70 + i) < (i === 0 ? 0 : 0.45)) continue;
+      const bx = x * P + 2 + Math.floor(h(x, y, 73 + i) * 12), by = y * P + 3 + Math.floor(h(x, y, 76 + i) * 12);
+      if (this.soloEm(bx, by) === g && this.soloEm(bx, by + 1) === g) lista.push([bx, by, h(x, y, 79 + i) < 0.4]);
+    }
+    if (this.tufos.size > 6000) this.tufos.clear();
+    this.tufos.set(k, lista);
+    return lista;
   }
 
   dentro(x, y) {
@@ -1301,16 +1408,14 @@ export class Mapa {
         break;
       }
       case "G": case "F": case "O": { // tufos de grama balançando com o vento
-        const g = SOLO[c], cores = TUFO[g];
-        for (let i = 0; i < 3; i++) {
-          if (h(x, y, 70 + i) < (i === 0 ? 0 : 0.45)) continue;
-          const bx = X0 + 2 + Math.floor(h(x, y, 73 + i) * 12), by = Y0 + 3 + Math.floor(h(x, y, 76 + i) * 12);
-          if (this.soloEm(bx, by) !== g || this.soloEm(bx, by + 1) !== g) continue;
+        const g = SOLO[c], cores = TUFO[g], tufos = this.tufosDe(x, y, g);
+        for (let i = 0; i < tufos.length; i++) {
+          const [bx, by, alto] = tufos[i];
           const vento = Math.sin(t * 1.8 - (bx + by * 0.5) * 0.06) > 0.55 ? 1 : 0;
           ctx.fillStyle = cores[0]; this.px(bx - 1, by, 3, 1);
           ctx.fillStyle = cores[1]; this.px(bx - 1 + vento, by - 1); this.px(bx + 1 + vento, by - 1);
           ctx.fillStyle = cores[2]; this.px(bx + vento, by - 1);
-          if (h(x, y, 79 + i) < 0.4) this.px(bx + vento, by - 2);
+          if (alto) this.px(bx + vento, by - 2);
         }
         break;
       }

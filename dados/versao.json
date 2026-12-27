@@ -1,8 +1,7 @@
 {
- "versao": "5.0",
+ "versao": "5.1",
  "novidades": [
-  "NOVOS PERSONAGENS: Sanjo, Aeshren, Velkram e Tharion. Escolha com quem jogar na tela inicial (Personagens) ou no meio do jogo, com o P.",
-  "VISUAL: Yanjiro de cabelo novo, no jogo e na capa, e uma roupa própria para cada personagem no C.",
-  "ELEMENTOS: fique parado e veja o vento e a serpente do Aeshren, as rochas e o urso do Velkram, a energia do Tharion e o dragão de escuridão do Sanjo."
+  "DESEMPENHO: andar pelo mapa ficou bem mais liso, sem as travadinhas, principalmente no celular. O visual continua o mesmo.",
+  "SOM: corrigidos os cortes e estalos. Trovões, urros e rugidos agora tocam até o fim."
  ]
 }

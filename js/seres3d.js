@@ -5,6 +5,7 @@
 
 import { montar, E, C, par, olhos, quadrupede, pelo, rgb, esc, mix, hash, TAU, desenhoDeLado } from "./bichos3d.js";
 import { modelo } from "./voxels.js";
+import { encomendar } from "./oficina.js";
 
 const luz = (c) => [...c, 1]; // cor que brilha no escuro
 const pedra = (cores, escala = 40) => (x, y, z) => {
@@ -255,6 +256,14 @@ function papagaio(cor, asa) {
 // ---------- a classe (mesma ideia do Bichos3D: monta aos poucos, nada trava) ----------
 const POSES = { p: { f: null }, u: { f: null, uiva: true } };
 for (let i = 0; i < 4; i++) POSES["a" + i] = { f: i / 4 };
+export function montarSer(nome, pose) {
+  const p = POSES[pose] || POSES.p;
+  if (INFO[nome]) return demonio(nome, p);
+  if (GOLENS[nome]) return golem(nome, p);
+  if (nome === "raposa" || nome === "raposaHostil") return raposa(nome === "raposaHostil", p);
+  if (nome === "lobo") return lobo(p);
+  return null;
+}
 export const SERES_3D = new Set(["raposa", "raposaHostil", "lobo", ...Object.keys(GOLENS), ...Object.keys(INFO)]);
 export class Seres3D {
   constructor() {
@@ -272,14 +281,12 @@ export class Seres3D {
     return null;
   }
   modelo(nome, pose = "p") {
-    return this.pedir(nome + ":" + pose, () => {
-      const p = POSES[pose] || POSES.p;
-      if (INFO[nome]) return demonio(nome, p);
-      if (GOLENS[nome]) return golem(nome, p);
-      if (nome === "raposa" || nome === "raposaHostil") return raposa(nome === "raposaHostil", p);
-      if (nome === "lobo") return lobo(p);
-      return null;
-    });
+    const chave = nome + ":" + pose, m = this.modelos.get(chave);
+    if (m !== undefined) return m;
+    if (this.modelos.has(chave)) return null; // já encomendado
+    this.modelos.set(chave, undefined);
+    encomendar("ser", [nome, pose], (r) => this.modelos.set(chave, r), () => { this.fila.push([chave, () => montarSer(nome, pose)]); this.rodar(); });
+    return null;
   }
   fantasma(esp, desenho) { return this.pedir("fant:" + esp, () => fantasma(desenho())); } // um por espécie de criatura
   gomo(i) { return this.pedir("gomo" + i, () => gomo(0.22 - (i >> 1) * 0.04, i % 2)); } // 0..7: 4 tamanhos x 2 faixas

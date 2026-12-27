@@ -305,7 +305,9 @@ export class PrimeiraPessoa {
   pintarFaltando() {
     if (this.faltando == null || this.pintando) return;
     const ci = this.faltando;
-    this.faltando = null; this.pintando = true;
+    this.faltando = null;
+    if (this.mapa.pintor.vivo) { this.mapa.pintor.chao(ci); return; } // pinta fora da linha principal
+    this.pintando = true;
     const fazer = () => { this.mapa.pedaco(ci); this.pintando = false; };
     if (window.requestIdleCallback) requestIdleCallback(fazer, { timeout: 300 }); else setTimeout(fazer, 20);
   }
