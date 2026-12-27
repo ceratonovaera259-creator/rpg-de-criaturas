@@ -1,6 +1,7 @@
 // Roda fora da linha principal do jogo: recebe pedidos do pintor.js e devolve os pixels prontos.
-import { Mapa } from "./mapa.js";
+import { Mapa, pintarObjeto } from "./mapa.js";
 import { pintar } from "./personagem.js";
+import { pintarArvore } from "./arvores.js";
 
 let chao = null;
 onmessage = ({ data }) => {
@@ -8,6 +9,16 @@ onmessage = ({ data }) => {
   if (data.op) {
     const andar = pintar(data.op);
     postMessage({ chave: data.chave, andar }, [andar.d.buffer]);
+    return;
+  }
+  if (data.arvore) {
+    const arvore = pintarArvore(data.arvore);
+    postMessage({ chave: data.chave, nome: data.arvore, arvore }, [arvore.cores.buffer]);
+    return;
+  }
+  if (data.fino) {
+    const fino = pintarObjeto(data.fino);
+    postMessage({ chave: data.chave, nome: data.fino, fino }, [fino.cores.buffer]);
     return;
   }
   const { w, h, cores } = chao.pintarPedaco(data.ci), solo = chao.soloPedacos[data.ci];

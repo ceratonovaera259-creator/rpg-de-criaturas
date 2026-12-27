@@ -1704,9 +1704,11 @@ export class Ambiente {
     const nctx = cv.getContext("2d"), img = nctx.createImageData(w, hh), d = img.data;
     let algum = false;
     for (let j = 0; j < hh; j++) {
+      let tile = null, naZona = false; // a zona é a mesma no tile inteiro (4 células)
       for (let i = 0; i < w; i++) {
         const X = (x0 + i) * C, Y = (y0 + j) * C;
-        if (this.sob.zonaEm(X, Y) !== cfg.zona) continue;
+        if (X >> 4 !== tile) { tile = X >> 4; naZona = this.sob.zonaEm(X, Y) === cfg.zona; }
+        if (!naZona) continue;
         const n = ruido2(X / cfg.escala[0] + t * cfg.vel, Y / cfg.escala[1], 150) * 0.7 + ruido2(X / 17 - t * cfg.vel * 1.6, Y / 13, 151) * 0.3;
         const a = Math.max(0, n - 0.36) * 1.4 * k;
         if (a <= 0) continue;
@@ -1838,17 +1840,17 @@ export class Ambiente {
       }
     }
     // palmeiras na beira (e o reflexo delas), tremendo fatia por fatia
-    const palmas = this.m.arv?.palmeira;
-    if (!palmas) return;
+    const palmas = this.m.arv?.listas.palmeira.map((n) => this.m.arv.pegar(n, 0));
+    if (!palmas || (this.m.pintor?.vivo && palmas.some((p) => !p.pronta))) return; // o pintor entrega já já
     for (const [i, ox] of [[0, -30], [1, 24], [2, 6]].map(([i, o]) => [i, o])) {
       const spr = palmas[i % palmas.length], base = cy - ry + 4 + (i === 2 ? -4 : 0);
       for (let r = 0; r < spr.height; r++) {
         const tremor = Math.round(Math.sin(t * 4 + r * 0.6 + i) * 1.2);
-        const X = (cx + ox - spr.width / 2 + tremor) * 3;
+        const X = (cx + ox - spr.width / 2 + tremor) * 3, img = spr.img;
         ctx.globalAlpha = a * 0.85;
-        ctx.drawImage(spr, 0, r, spr.width, 1, X, (base - spr.height + r) * 3, spr.width * 3, 3);
+        ctx.drawImage(img, 0, r * 3, img.width, 3, X, (base - spr.height + r) * 3, spr.width * 3, 3);
         ctx.globalAlpha = a * 0.3; // reflexo de cabeça para baixo na água
-        ctx.drawImage(spr, 0, r, spr.width, 1, X, (base + spr.height - r) * 3, spr.width * 3, 3);
+        ctx.drawImage(img, 0, r * 3, img.width, 3, X, (base + spr.height - r) * 3, spr.width * 3, 3);
       }
     }
     ctx.globalAlpha = 1;

@@ -10,6 +10,7 @@
 import { desenharPersonagem, Ocioso } from "./personagem.js"; // this.heroi: quem o jogador escolheu (herois.js)
 import { criarArvores, MUSGO, RAIZ } from "./arvores.js";
 import { criarConstrucoes } from "./construcoes.js";
+import { Finos, pintarFino } from "./finos.js";
 import { luz } from "./dia.js";
 import { Pintor } from "./pintor.js";
 
@@ -118,49 +119,6 @@ function criarSprite(linhas, paleta, seed = 0, textura = null) {
   return c;
 }
 
-const ARVORE = [
-  "......KKKK......",
-  "....KKlllLKK....",
-  "...KlllLLLLLK...",
-  "..KllLLLLLLLLK..",
-  "..KlLLLLLLLLdK..",
-  ".KllLLLLLLLLLdK.",
-  ".KlLLLLLLLLLLdK.",
-  ".KLLLLLLLLLLddK.",
-  ".KLLLLLLLLLLddK.",
-  ".KdLLLLLLLLdddK.",
-  "..KddLLLLLdddK..",
-  "...KdddddddddK..",
-  "....KKddddKKK...",
-  "......KmnK......",
-  "......KmnK......",
-  "......KmnK......",
-  ".....KmmnnK.....",
-  "................",
-];
-
-const PINHEIRO = [
-  ".......KK.......",
-  "......KlLK......",
-  ".....KlLLdK.....",
-  "....KlLLLLdK....",
-  "...KlLLLLLLdK...",
-  "...KKKlLLdKKK...",
-  ".....KlLLdK.....",
-  "....KlLLLLdK....",
-  "...KlLLLLLLdK...",
-  "..KlLLLLLLLLdK..",
-  "..KKKlLLLLdKKK..",
-  "....KlLLLLdK....",
-  "...KlLLLLLLdK...",
-  "..KlLLLLLLLLdK..",
-  ".KlLLLLLLLLLLdK.",
-  ".KKKKddddddKKKK.",
-  "......KmnK......",
-  "......KmnK......",
-  "................",
-];
-
 const CASA = [
   "....KKKKKKKK....",
   "...KRRRRRRRRK...",
@@ -177,6 +135,22 @@ const CASA = [
   ".KccccKddKccccK.",
   ".KKKKKKddKKKKKK.",
   "................",
+];
+
+const MURAL = [ // onde o jogador prega um bilhete; o "p" é o papel (só aparece no mural com bilhete)
+  "KKKKKKKKKKKKKKKKKK",
+  "KccccccccccccccccK",
+  "KKKKKKKKKKKKKKKKKK",
+  ".KbbbbbbbbbbbbbbK.",
+  ".KbbbpppppbbbbbbK.",
+  ".KbbbpppppbbbbbbK.",
+  ".KbbbpppppbbbbbbK.",
+  ".KbbbpppppbbbbbbK.",
+  ".KbbbbbbbbbbbbbbK.",
+  ".KKKKKKKKKKKKKKKK.",
+  "..KmK........KmK..",
+  "..KnK........KnK..",
+  "..KnK........KnK..",
 ];
 
 const PLACA = [
@@ -266,31 +240,18 @@ function criarAltar() {
 }
 
 function criarSprites() {
-  const folhagem = (ch, x, y, r) => (ch === "L" ? (r < 0.1 ? "l" : r > 0.88 ? "d" : "L") : ch);
-  const tronco = { m: "#7a4a24", n: "#55321a" };
-
-  const arvores = [
-    { K: "#13301a", l: "#7cc45c", L: "#4f9a3e", d: "#357a30" },
-    { K: "#13301a", l: "#8ccc5a", L: "#5ca443", d: "#3d8233" },
-    { K: "#13301a", l: "#6fba5e", L: "#46903f", d: "#2f6e2f" },
-  ].map((c, i) => criarSprite(ARVORE, { ...c, ...tronco }, 100 + i, folhagem));
-
-  const floresta = [
-    { K: "#0c2212", l: "#4f9a4a", L: "#2f7236", d: "#1f5228" },
-    { K: "#0c2212", l: "#5aa452", L: "#357a3a", d: "#23592b" },
-  ].map((c, i) => criarSprite(PINHEIRO, { ...c, ...tronco }, 200 + i, folhagem));
-  floresta.push(criarSprite(ARVORE, { K: "#0c2212", l: "#5c9e48", L: "#3a7834", d: "#255a26", ...tronco }, 210, folhagem));
-
   const casa = criarSprite(CASA, {
     K: "#2a1e24", R: "#d8343a", r: "#9e2229", C: "#f4ecd8", c: "#d8ccb0",
     X: "#e23b3b", b: "#7ec8f0", B: "#d8f2ff", d: "#7a4a24",
   });
 
   const placa = criarSprite(PLACA, { K: "#2a1608", b: "#b07a40", A: "#5a3418", B: "#5a3418", c: "#7a4a24", m: "#7a4a24", n: "#55321a" });
+  const mural = (p) => criarSprite(MURAL, { K: "#2a1608", b: "#b88a54", c: "#8a4c34", m: "#7a4a24", n: "#55321a", p });
+  const muralVazio = mural("#b88a54"), muralCheio = mural("#fbf2d8");
   const menires = [0, 1, 2, 3].map((i) => criarMenir(500 + i * 11));
   const altar = criarAltar();
 
-  return { arvores, floresta, casa, placa, menires, altar };
+  return { casa, placa, muralVazio, muralCheio, menires, altar };
 }
 
 // ---------- Montanhas ----------
@@ -418,6 +379,67 @@ function criarMontanha(tipo, base, k, cobertura = null) {
   return cv;
 }
 
+// A mesma montanha no traço fino (3 pontos por pixel de arte): mesma silhueta, com arestas, fendas e neve escorrida.
+function pintarMontanha(nome) {
+  const [, tipo, b, kk, cob] = nome.split(":"), base = +b, k = +kk, S = 3;
+  const seed = 400 + k * 31 + base * 7 + tipo.length * 3;
+  const H = 18 + Math.floor(h(k, base, seed) * 11), cx = 16 + Math.round((h(k, 3, seed) - 0.5) * 6), R = ROCHAS_M[tipo].r;
+  const fracNeve = cob !== "null" ? 0 : ROCHAS_M[tipo].neve, musgo = cob === "musgo" ? MUSGO.claro : cob === "musgoEscuro" ? MUSGO.escuro : null;
+  const solo = CORES[base], terra = TERRA_M[base] || TERRA_M.outra, W = MW * S, A = H * S;
+  const tomDe = (p, i, X, Y) => p[Math.max(0, Math.min(p.length - 1, Math.floor(i + 0.3 + h(X, Y, seed + 6) * 0.4)))];
+  const perfil = (d, alt, larg) => { const u = Math.min(1.2, d / larg); return alt * (0.3 * u + 0.7 * u ** 1.7); };
+  const lado = h(k, 4, seed) < 0.5 ? -1 : 1;
+  const sx = cx + lado * (7 + Math.floor(h(k, 5, seed) * 3)), sh = H * (0.55 + h(k, 6, seed) * 0.15), topo = [];
+  for (let X = 0; X < W; X++) {
+    const x = X / S, d = Math.abs(x + 0.17 - cx);
+    let yt = perfil(d, H - 1, 15) + (ruido(x / 2.3, k, seed) - 0.5) * 3 * Math.min(1, d / 3);
+    yt = Math.min(yt, H - sh + perfil(Math.abs(x + 0.17 - sx), sh, 10) + (ruido(x / 2, k, seed + 1) - 0.5) * 2) + (ruido(x * 1.4, 7, seed) - 0.5) * 0.9;
+    if (X < S || X >= W - S) yt = Math.max(yt, H - 3);
+    topo.push(Math.max(0, Math.min(A - 1, Math.round(yt * S))));
+  }
+  const fora = (X, Y) => X < 0 || X >= W || Y < topo[X];
+  // arestas que descem do pico, abrindo para os lados
+  const aresta = (x, y) => Math.abs(ruido((x - cx) / (y * 0.16 + 2.2) + 9, y / 8, seed + 8) - 0.5) * 2.4;
+  const relevo = (x, y) => aresta(x, y) + ruido(x / 2.2, y / 2.6, seed + 9) * 0.8 + ruido(x, y, seed + 12) * 0.35;
+  const cores = new Uint8ClampedArray(W * A * 4);
+  const pinta = (X, Y, c) => { const o = (Y * W + X) * 4; cores[o] = c[0]; cores[o + 1] = c[1]; cores[o + 2] = c[2]; cores[o + 3] = 255; };
+  for (let X = 0; X < W; X++) {
+    const x = X / S, borda = 16 - Math.abs(x + 0.17 - cx);
+    const gramaAlt = 3.6 + ruido(x / 3, 1, seed + 2) * 3 + h(X, 1, seed + 2) * 1.3 + Math.max(0, 7 - borda) * 1.1;
+    const terraAlt = gramaAlt + 0.5 + ruido(x / 2, 2, seed + 3) * 2;
+    const neveY = fracNeve ? H * fracNeve + (ruido(x / 2, 3, seed + 4) - 0.5) * 6 + ruido(x * 1.3, 1, seed + 5) * 2.4 : -9;
+    for (let Y = topo[X]; Y < A; Y++) {
+      const y = Y / S, hb = H - y, d = relevo(x, y) - relevo(x + 0.7, y + 0.8), lateral = Math.max(-1, Math.min(1, (x - cx - (ruido(y / 3, 4, seed + 7) - 0.5) * 3) / 5));
+      const contorno = fora(X, Y - 1) || fora(X - 1, Y) || fora(X + 1, Y);
+      let c;
+      if (hb < gramaAlt) { // o chão de volta subindo pela encosta, em tufos
+        c = tomDe(solo, 1.4 - lateral * 0.5 + (ruido(x * 1.1, y * 0.8, seed + 13) - 0.5) * 2.4 - (hb > gramaAlt - 0.5 ? -0.8 : 0) - (contorno && hb >= 3 ? 1 : 0), X, Y);
+      } else if (hb < terraAlt) c = h(X >> 1, Y >> 1, seed + 6) < 0.14 ? R[2] : tomDe(terra, 1 - lateral * 0.8 + d * 2, X, Y);
+      else if (y < neveY) c = contorno ? NEVE_M[lateral < 0 ? 1 : 3] : tomDe(NEVE_M, 0.9 + lateral * 0.95 - d * 2.6 + (y > neveY - 0.5 ? 0.8 : 0), X, Y);
+      else {
+        c = contorno ? R[4] : tomDe(R, 1.55 + lateral * 1.05 - d * 3 + (y < neveY + 0.7 ? 1 : 0) + (aresta(x, y) < 0.07 ? 1.6 : 0), X, Y);
+        if (musgo && !contorno) {
+          const mY = topo[X] / S + 2 + (H - topo[X] / S) * 0.3 + (ruido(x / 2, 5, seed + 10) - 0.5) * 3;
+          if (y < mY + h(X, Y, seed) || ruido(x / 2.5, y / 2.5, seed + 11) > (lateral < 0 ? 0.75 : 0.66)) c = tomDe(musgo, 1 - lateral * 0.7 + d * 2.4, X, Y);
+        }
+      }
+      pinta(X, Y, c);
+    }
+  }
+  if (cob === "raizes") for (let i = 0; i < 3; i++) { // raízes da árvore vizinha por cima da base
+    const l = (i + k) % 2 ? 1 : -1, comp = (8 + Math.floor(h(i, 8, seed) * 6)) * S;
+    let X = l > 0 ? (2 + i * 2) * S : W - (3 + i * 2) * S, y = A - (7 + i * 2) * S;
+    for (let j = 0; j < comp; j++) {
+      X += l; y += 0.3 + (ruido(j / 5, i, seed) - 0.5) * 0.9;
+      const g = Math.max(1, Math.round(3.4 - (j / comp) * 2.4));
+      for (let q = -1; q <= g; q++) { const Y = Math.round(y) + q; if (Y >= 0 && Y < A && !fora(X, Y) && X >= 0 && X < W) pinta(X, Y, q < 0 || q === g ? RAIZ[0] : RAIZ[q === 0 ? 3 : 2]); }
+    }
+  }
+  const alto = Math.min(...topo);
+  return { w: W, h: A, cores, pico: { x: Math.floor(topo.indexOf(alto) / S), y: Math.floor(alto / S) } };
+}
+export const pintarObjeto = (nome) => (nome.startsWith("montanha:") ? pintarMontanha(nome) : pintarFino(nome));
+
 // ---------- Mapa ----------
 export class Mapa {
   constructor(canvas, dadosMapa) {
@@ -430,13 +452,47 @@ export class Mapa {
     this.passos = 0;
     this.pegadas = [];
     this.sprites = { ...criarSprites(), ...criarConstrucoes() };
+    this.darNomes();
+    this.finos = new Finos(pintarObjeto);
     this.arv = criarArvores();
     this.fendas = new Map(); // pixels das rachaduras grandes do vulcão, por tile (brilham pulsando)
     this.prepararSolo();
     this.iniciarFundo();
     this.especiais = this.acharEspeciais();
     this.placas = this.m.placas || [];
-    this.pintor = new Pintor(this);
+    this.murais = this.m.murais || [];
+    this.muralNoTile = new Map(this.murais.map((m) => [m.y * this.m.largura + m.x, m]));
+    this.bilhetes = new Map(); // nome do lugar → anotação do jogador
+    this.pintor = this.finos.pintor = new Pintor(this);
+  }
+
+  // Liga cada desenho antigo ao nome do desenho fino dele (finos.js)
+  darNomes() {
+    const s = this.sprites;
+    for (const n of ["casaNeve", "casaMusgo", "casaAreia", "casaPalha", "casaTelha", "casaBrasa", "casaCachoeira", "casaTrovao", "casaCristal", "poco", "pocoNeve", "pocoAreia", "bau", "castelo", "pararaios", "placa", "muralVazio", "muralCheio", "altar"]) s[n].fino = n;
+    s.casa.fino = "cura-casa";
+    for (const [n, spr] of Object.entries(s.curas)) spr.fino = "cura-" + n;
+    s.cristais.forEach((spr, i) => { spr.fino = "cristal" + i; });
+    s.menires.forEach((spr, i) => { spr.fino = "menir" + i; });
+    ["pilar0", "pilar1", "estatua", "pilar3"].forEach((n, i) => { s.ruinasD[i].fino = n; });
+  }
+  // Desenha o fino no lugar do antigo (mesmo pé, mesmo meio). Devolve o que foi desenhado e onde, para animar os detalhes.
+  // A primeira pessoa (capturando, ctx.antigo) continua com os antigos.
+  colar(spr, X, Y, some = null) {
+    const f = this.capturando || this.ctx.antigo ? null : this.finos.pegar(spr.fino);
+    if (!f) { this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC); return { o: spr, X, Y, alfa: 1 }; }
+    const FX = X + Math.round((spr.width - f.width) * 1.5) / 3, FY = Y + spr.height - f.height;
+    let alfa = 1;
+    if (some) { // casas: ficam transparentes com alguém atrás
+      this.alfas ??= new Map();
+      const k = some.y * this.m.largura + some.x;
+      if (!this.alfas.has(k)) this.alfas.set(k, {});
+      alfa = this.transparencia(this.alfas.get(k), some.x, some.y, FX, FY, f, 0.42);
+    }
+    if (alfa < 1) this.ctx.globalAlpha = alfa;
+    this.ctx.drawImage(f.img, Math.round(FX * ESC), Math.round(FY * ESC));
+    if (alfa < 1) this.ctx.globalAlpha = 1;
+    return { o: f, X: FX, Y: FY, alfa };
   }
 
   // Um mapa só com o chão, sem tela nem desenhos (usado pelo pintor-trabalho.js)
@@ -659,10 +715,16 @@ export class Mapa {
           const k = Math.max(0.74, Math.min(1.24, 1 + (alturaSolo(g, X, Y) - alturaSolo(g, X - 1, Y - 1)) * fr));
           c = [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
         }
-        const tx = X >> 4, ty = Y >> 4, u = X & 15, v = Y & 15;
+        const tx = X >> 4, ty = Y >> 4;
         const obj = this.tile(tx, ty);
-        if (obj === "T" && ((u - 8.5) / 7) ** 2 + ((v - 14) / 2.6) ** 2 <= 1) c = c.map((k) => k * 0.68); // sombra da árvore
-        else if (obj === "B") c = c.map((k) => k * (0.62 + ruido(X / 6, Y / 6, 9) * 0.15)); // mata fechada, sempre na sombra
+        if (obj === "B") { // mata fechada, sempre na sombra; na beira a sombra some aos poucos, sem linha reta
+          const mata = (i, j) => !this.dentro(tx + i, ty + j) || this.tile(tx + i, ty + j) === "B", fx = X - tx * P, fy = Y - ty * P;
+          let d = 9;
+          if (!mata(-1, 0)) d = Math.min(d, fx); if (!mata(1, 0)) d = Math.min(d, P - 1 - fx);
+          if (!mata(0, -1)) d = Math.min(d, fy); if (!mata(0, 1)) d = Math.min(d, P - 1 - fy);
+          const f = d >= 9 ? 1 : Math.max(0, Math.min(1, (d - 1) / 6 + (ruido(X / 4, Y / 4, 10) - 0.5) * 0.7));
+          c = c.map((k) => k * (1 - f * (0.38 - ruido(X / 6, Y / 6, 9) * 0.15)));
+        }
         const o = (j * w + i) * 4;
         d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
       }
@@ -683,6 +745,16 @@ export class Mapa {
     const tx0 = Math.max(0, (X0 >> 4) - 1), tx1 = Math.min(this.m.largura - 1, ((X0 + w) >> 4) + 1);
     const ty0 = Math.max(0, (Y0 >> 4) - 1), ty1 = Math.min(this.m.altura - 1, ((Y0 + hh) >> 4) + 1);
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) this.decorar(x, y, pintar, escurecer);
+    // sombra das árvores, mais escura perto do tronco
+    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+      if (this.tile(x, y) !== "T") continue;
+      for (let v = -5; v <= 5; v++) for (let u = -13; u <= 13; u++) {
+        const X = x * P + 9 + u, Y = y * P + 14 + v, r = (u / 13) ** 2 + (v / 5) ** 2;
+        if (r > 1 || !dentro(X, Y)) continue;
+        const k = ((Y - Y0) * w + (X - X0)) * 4, q = r < 0.4 ? 0.64 : 0.8;
+        d[k] *= q; d[k + 1] *= q; d[k + 2] *= q;
+      }
+    }
     const perto = (o, r) => o && o.x * P + r >= X0 && o.x * P - r < X0 + w && o.y * P + r >= Y0 && o.y * P - r < Y0 + hh;
     if (perto(this.m.ruinas, 5 * P)) this.pintarRuinas(pintar);
     if (perto(this.m.ossada, 3 * P)) this.pintarOssada(pintar);
@@ -719,7 +791,7 @@ export class Mapa {
   async esperarChao(limite = 8000) {
     const ate = performance.now() + limite;
     await new Promise((ok) => setTimeout(ok, 60));
-    while (this.pintor.vivo && (this.faltando !== 0 || this.pintor.pedidos.size) && performance.now() < ate) await new Promise((ok) => setTimeout(ok, 40));
+    while (this.pintor.vivo && (this.faltando !== 0 || this.pintor.pedidos.size || this.arvoresPorPerto().size || this.finos.fila.size) && performance.now() < ate) await new Promise((ok) => setTimeout(ok, 40));
   }
 
   // Pinta com antecedência um pedaço vizinho ainda não pintado, quando o navegador estiver folgado
@@ -1238,6 +1310,7 @@ export class Mapa {
     const x0 = Math.floor(camX / T) - 1, x1 = x0 + Math.ceil(this.w / T) + 2;
     const y0 = Math.floor(camY / T) - 1, y1 = y0 + Math.ceil(this.h / T) + 2;
 
+    this.desenharGrama(x0, x1, y0, y1, camX, t);
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) this.animarChao(this.tile(x, y), x, y, t);
     }
@@ -1249,14 +1322,20 @@ export class Mapa {
     const linhaJogador = Math.ceil(this.vis.y - 0.01);
     // No centro de cura o personagem "entra pela porta": a casa fica na frente dele.
     const entrando = this.tile(this.pos.x, this.pos.y) === "H";
-    for (let y = y0; y <= y1; y++) {
+    this.quemEstaAtras(dt);
+    for (let y = y0; y <= y1 + 7; y++) { // as árvores são altas: a copa aparece antes do tronco entrar na tela
       if (y === linhaJogador && entrando) this.desenharJogador(t);
-      for (let x = x0; x <= x1; x++) this.desenharObjeto(this.tile(x, y), x, y);
+      for (let x = x0 - 3; x <= x1 + 3; x++) {
+        const c = this.tile(x, y);
+        if ((y > y1 && !"TBAChHiWcU".includes(c)) || (y > y1 + 3 && c !== "A" && c !== "C")) continue;
+        this.desenharObjeto(c, x, y);
+      }
       if (y === linhaJogador && !entrando) this.desenharJogador(t);
-      this.ambiente?.desenharLinha(y, t);
+      if (y <= y1 + 1) this.ambiente?.desenharLinha(y, t);
     }
     this.ambiente?.desenharAr(t);
     this.desenharPlacas();
+    this.desenharBilhete();
     ctx.restore();
     this.ambiente?.desenharTom();
     this.desenharNoite(camX, camY);
@@ -1308,8 +1387,87 @@ export class Mapa {
     }
   }
 
+  // ---------- murais: o bilhete que o jogador deixou em cada região ----------
+  porBilhetes(notas) { this.bilhetes = new Map(notas.filter((n) => n.lugar).map((n) => [n.lugar, n])); this.finos.pegar("muralCheio"); this.finos.pegar("muralVazio"); }
+  muralPerto(pos) { return this.murais.find((m) => Math.max(Math.abs(m.x - pos.x), Math.abs(m.y - pos.y)) <= 1); }
+  linhasDoBilhete(m, larg = 30) { // o título e o começo do texto, quebrados para caber no balão
+    const n = this.bilhetes.get(m.lugar);
+    if (!n) return null;
+    if (n.linhas) return n.linhas;
+    const l = [""];
+    for (let p of n.texto.split(/\s+/)) while (p) { const c = p.slice(0, larg); p = p.slice(larg); if (l.at(-1) && l.at(-1).length + 1 + c.length > larg) l.push(c); else l[l.length - 1] += (l.at(-1) ? " " : "") + c; }
+    return (n.linhas = [n.titulo.length > larg ? n.titulo.slice(0, larg - 1) + "…" : n.titulo, ...l.slice(0, 4).map((x, i) => (i === 3 && l.length > 4 ? x.slice(0, larg - 1) + "…" : x)).filter(Boolean)]);
+  }
+  desenharBilhete() {
+    const ctx = this.ctx;
+    for (const m of this.murais) {
+      const dist = Math.hypot(this.vis.x - m.x, this.vis.y - m.y);
+      if (dist > 2.6) continue;
+      this.balaoDoMural(ctx, m, (m.x * P + 8) * ESC, m.y * P * ESC - 40, Math.min(1, (2.6 - dist) * 2), this.muralPerto(this.pos) === m);
+    }
+  }
+  balaoDoMural(ctx, m, meio, base, alfa, perto) { // também usado na primeira pessoa
+    const papel = this.linhasDoBilhete(m), linhas = papel ?? [`Mural: ${m.lugar}`], dica = perto ? (papel ? `${this.teclaE ?? "E"} · ler ou mudar` : `${this.teclaE ?? "E"} · deixar um bilhete`) : null;
+    ctx.save(); ctx.globalAlpha = alfa; ctx.textAlign = "left";
+    const fonte = (i) => (i ? "14px" : "bold 15px") + ' Georgia, "Noto Serif", serif';
+    const larg = Math.max(...linhas.map((l, i) => { ctx.font = fonte(i); return ctx.measureText(l).width; }), dica ? dica.length * 7.3 : 0) + 24, alt = linhas.length * 19 + (dica ? 20 : 0) + 14, X = Math.round(meio - larg / 2), Y = Math.round(base - alt);
+    ctx.fillStyle = "rgba(30,16,8,.35)"; ctx.fillRect(X + 4, Y + 5, larg, alt);
+    ctx.fillStyle = "#fbf2d8"; ctx.fillRect(X, Y, larg, alt); ctx.strokeStyle = "#a0703c"; ctx.lineWidth = 2; ctx.strokeRect(X + 1, Y + 1, larg - 2, alt - 2);
+    ctx.fillStyle = "#c8323a"; ctx.beginPath(); ctx.arc(meio, Y + 2, 5, 0, 7); ctx.fill(); ctx.fillStyle = "#ff9a94"; ctx.fillRect(meio - 2, Y - 1, 2, 2); // tachinha
+    linhas.forEach((l, i) => { ctx.font = fonte(i); ctx.fillStyle = i ? "#4a3626" : "#7a3b2e"; ctx.fillText(l, X + 12, Y + 22 + i * 19); });
+    if (dica) { ctx.font = "bold 12px monospace"; ctx.fillStyle = "#2f6a8a"; ctx.fillText(dica, X + 12, Y + alt - 9); }
+    ctx.restore();
+  }
+
   px(X, Y, w = 1, hh = 1) {
     this.ctx.fillRect(X * ESC, Y * ESC, w * ESC, hh * ESC);
+  }
+
+  // Tufos de grama balançando com o vento: cada fileira de tiles é uma imagem presa ao mundo, refeita umas 10 vezes
+  // por segundo (o vento muda devagar), poucas fileiras por quadro. Assim o resto dos quadros só cola as imagens.
+  desenharGrama(x0, x1, y0, y1, camX, t) {
+    this.fileiras ??= new Map();
+    const larg = (x1 - x0 + 5) * T;
+    let vez = 3;
+    for (const y of this.fileiras.keys()) if (y < y0 || y > y1) { (this.livres ??= []).push(this.fileiras.get(y).cv); this.fileiras.delete(y); }
+    this.vezGrama = ((this.vezGrama || 0) + 3) % (y1 - y0 + 1);
+    for (let k = 0; k <= y1 - y0; k++) {
+      const y = y0 + ((k + this.vezGrama) % (y1 - y0 + 1));
+      let f = this.fileiras.get(y);
+      if (!f) this.fileiras.set(y, f = { cv: this.livres?.pop() || document.createElement("canvas"), t: -9, X: 1e9, tem: false });
+      const fora = camX < f.X || camX + this.w > f.X + f.cv.width || f.cv.width !== larg;
+      if (fora || ((t < f.t || t - f.t > 0.09) && vez > 0)) { vez--; this.pintarFileira(f, x0 - 2, y, larg, t); }
+      if (f.tem) this.ctx.drawImage(f.cv, f.X, y * T);
+    }
+  }
+  pintarFileira(f, xa, y, larg, t) {
+    if (f.cv.width !== larg || f.cv.height !== T) { f.cv.width = larg; f.cv.height = T; }
+    const q = f.cv.getContext("2d");
+    if (f.tem !== false || f.X === 1e9) q.clearRect(0, 0, larg, T);
+    f.X = xa * T; f.t = t; f.tem = false;
+    for (let x = xa; x < xa + larg / T; x++) {
+      const c = this.tile(x, y);
+      if (c !== "G" && c !== "F" && c !== "O") continue;
+      const solo = SOLO[c];
+      for (const [bx, by, alto] of this.tufosDe(x, y, solo)) {
+        const vento = Math.sin(t * 1.8 - (bx + by * 0.5) * 0.06) > 0.55 ? 1 : 0;
+        q.drawImage(this.tufoPronto(solo, TUFO[solo], vento, alto), (bx - 1) * ESC - f.X, (by - 2 - y * P) * ESC);
+        f.tem = true;
+      }
+    }
+  }
+
+  // O desenho de um tufo (4x3 pixels de arte), já ampliado: um carimbo só em vez de cinco retângulos
+  tufoPronto(g, cores, vento, alto) {
+    this.carimbos ??= [];
+    const k = g * 4 + vento * 2 + (alto ? 1 : 0);
+    if (this.carimbos[k]) return this.carimbos[k];
+    const c = document.createElement("canvas"), q = c.getContext("2d");
+    c.width = 4 * ESC; c.height = 3 * ESC;
+    const p = (cor, x, y, w = 1) => { q.fillStyle = cor; q.fillRect(x * ESC, y * ESC, w * ESC, ESC); };
+    p(cores[0], 0, 2, 3); p(cores[1], vento, 1); p(cores[1], 2 + vento, 1); p(cores[2], 1 + vento, 1);
+    if (alto) p(cores[2], 1 + vento, 0);
+    return (this.carimbos[k] = c);
   }
 
   // Onde ficam os tufos de grama de um tile (sempre os mesmos: a conta é feita uma vez só)
@@ -1407,18 +1565,7 @@ export class Mapa {
         this.px(bx, by, 4, 1);
         break;
       }
-      case "G": case "F": case "O": { // tufos de grama balançando com o vento
-        const g = SOLO[c], cores = TUFO[g], tufos = this.tufosDe(x, y, g);
-        for (let i = 0; i < tufos.length; i++) {
-          const [bx, by, alto] = tufos[i];
-          const vento = Math.sin(t * 1.8 - (bx + by * 0.5) * 0.06) > 0.55 ? 1 : 0;
-          ctx.fillStyle = cores[0]; this.px(bx - 1, by, 3, 1);
-          ctx.fillStyle = cores[1]; this.px(bx - 1 + vento, by - 1); this.px(bx + 1 + vento, by - 1);
-          ctx.fillStyle = cores[2]; this.px(bx + vento, by - 1);
-          if (alto) this.px(bx + vento, by - 2);
-        }
-        break;
-      }
+      case "G": case "F": case "O": break; // a grama balançando é uma camada só (desenharGrama)
       case "~": { // brilhos na água
         for (let i = 0; i < 2; i++) {
           const fase = (t * 0.45 + h(x, y, 80 + i)) % 1;
@@ -1571,36 +1718,46 @@ export class Mapa {
     const v = h(x, y, 99);
     if (c === "T" || c === "B") {
       const a = this.arvoreDe(x, y);
+      if (!a.spr.pronta && this.pintor.vivo && !this.capturando) return; // o pintor entrega já já (só acontece ao aparecer de repente num lugar novo)
       const X = x * P + Math.floor((P - a.spr.width) / 2) + a.dx, Y = y * P + P - a.spr.height + a.dy;
-      this.ctx.drawImage(a.spr, X * ESC, Y * ESC, a.spr.width * ESC, a.spr.height * ESC);
-      if (a.spr.luzes) { // árvore espiritual: as luzinhas da copa piscam
+      if (!this.capturando && (X > this.cam.x + this.cam.w || X + a.spr.width < this.cam.x || Y > this.cam.y + this.cam.h)) return; // fora da tela
+      const alfa = this.transparencia(a, x, y, X, Y);
+      if (alfa < 1) this.ctx.globalAlpha = alfa;
+      this.ctx.drawImage(a.spr.img, X * ESC, Y * ESC);
+      if (alfa < 1) this.ctx.globalAlpha = 1;
+      if (a.spr.luzes && alfa === 1) { // árvore espiritual: as luzinhas da copa piscam
         const t = performance.now() / 1000;
+        this.ctx.fillStyle = "#c8faff";
         a.spr.luzes.forEach(([lx, ly], i) => {
           const k = Math.sin(t * 1.6 + i * 2.1 + x * 0.9 + y);
           if (k < 0.2) return;
-          this.ctx.fillStyle = `rgba(200,250,255,${(k * 0.9).toFixed(2)})`;
+          this.ctx.globalAlpha = k * 0.9;
           this.px(X + lx, Y + ly);
         });
+        this.ctx.globalAlpha = 1;
       }
       return;
     } else if (c === "S") {
-      spr = this.sprites.placa;
+      const m = this.muralNoTile.get(y * this.m.largura + x);
+      spr = m ? (this.bilhetes.has(m.lugar) ? this.sprites.muralCheio : this.sprites.muralVazio) : this.sprites.placa;
     } else if (c === "R") {
       const r = this.m.ruinas, centro = r && r.x === x && r.y === y;
       spr = centro ? this.sprites.altar : this.sprites.menires[Math.floor(v * this.sprites.menires.length)];
       const X = x * P + Math.floor((P - spr.width) / 2), Y = y * P + P - spr.height - (centro ? 2 : 0);
-      this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC);
+      const d = this.colar(spr, X, Y);
       // os símbolos acordam quando alguém chega perto
       const dist = Math.hypot(this.vis.x - x, this.vis.y - y);
       if (dist < 4.5) {
         const a = (1 - dist / 4.5) * (0.55 + 0.35 * Math.sin(performance.now() / 600 + x));
         this.ctx.fillStyle = `rgba(130,235,255,${a.toFixed(2)})`;
-        for (const [sx, sy] of spr.simbolos) this.px(X + sx, Y + sy);
+        for (const [sx, sy] of d.o.simbolos) this.px(d.X + sx, d.Y + sy);
         this.ctx.fillStyle = `rgba(130,235,255,${(a * 0.25).toFixed(2)})`;
-        for (const [sx, sy] of spr.simbolos) { this.px(X + sx - 1, Y + sy); this.px(X + sx + 1, Y + sy); }
+        for (const [sx, sy] of d.o.simbolos) { this.px(d.X + sx - 1, d.Y + sy); this.px(d.X + sx + 1, d.Y + sy); }
       }
       return;
     } else if (c === "^") {
+      const f = this.capturando || this.ctx.antigo ? null : this.finos.pegar(this.nomeDaMontanha(x, y));
+      if (f) { this.ctx.drawImage(f.img, (x * P - (MW - P) / 2) * ESC, (y * P + P) * ESC - f.img.height); return; }
       const spr = this.montanha(x, y);
       this.ctx.drawImage(spr, (x * P - (MW - P) / 2) * ESC, (y * P + P - spr.height) * ESC, MW * ESC, spr.height * ESC);
       return;
@@ -1611,23 +1768,24 @@ export class Mapa {
         : s === PE ? cu.rochedo : s === FG ? cu.fogo : this.sprites.casa;
       if (spr !== this.sprites.casa) { // os detalhes vivos de cada um
         const X = x * P + Math.floor((P - spr.width) / 2), Y = y * P + P - spr.height - 3, t = performance.now() / 1000;
-        this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC);
-        if (spr.luz) { // luz verde da porta do abrigo do vulcão
+        const d = this.colar(spr, X, Y, { x, y }), o = d.o;
+        if (d.alfa < 1) return;
+        if (o.luz) { // luz verde da porta do abrigo do vulcão
           this.ctx.fillStyle = `rgba(160,255,210,${(0.3 + 0.3 * Math.sin(t * 2)).toFixed(2)})`;
-          for (const [lx, ly] of spr.luz) this.px(X + lx, Y + ly, 2, 1);
+          for (const [lx, ly] of o.luz) this.px(d.X + lx, d.Y + ly, 2, 1);
         }
-        if (spr.ponta && Math.sin(t * 7 + x) > 0.85) { // faísca na ponta do para-raios
+        if (o.ponta && Math.sin(t * 7 + x) > 0.85) { // faísca na ponta do para-raios
           this.ctx.fillStyle = "#c8f4ff";
-          const [px, py] = spr.ponta;
-          this.px(X + px - 1, Y + py - 1); this.px(X + px + 1, Y + py - 2); this.px(X + px, Y + py - 3);
+          const [px, py] = o.ponta;
+          this.px(d.X + px - 1, d.Y + py - 1); this.px(d.X + px + 1, d.Y + py - 2); this.px(d.X + px, d.Y + py - 3);
         }
-        if (spr.lanternas) { // chama azul das lanternas do santuário
+        if (o.lanternas) { // chama azul das lanternas do santuário
           this.ctx.fillStyle = `rgba(150,240,255,${(0.35 + 0.35 * Math.sin(t * 3 + x)).toFixed(2)})`;
-          for (const [lx, ly] of spr.lanternas) this.px(X + lx - 1, Y + ly - 1, 4, 5);
+          for (const [lx, ly] of o.lanternas) this.px(d.X + lx - 1, d.Y + ly - 1, 4, 5);
         }
-        if (spr.agua) { // água correndo na frente do posto dos Campos de Chamas
+        if (o.agua) { // água correndo na frente do posto dos Campos de Chamas
           this.ctx.fillStyle = "rgba(220,240,255,.8)";
-          for (let i = 0; i < 3; i++) this.px(X + spr.agua.x + ((Math.floor(t * 12) + i * 8) % spr.agua.w), Y + spr.agua.y, 2, 1);
+          for (let i = 0; i < 3; i++) this.px(d.X + o.agua.x + ((Math.floor(t * 12) + i * 8) % o.agua.w), d.Y + o.agua.y, 2, 1);
         }
         return;
       }
@@ -1637,13 +1795,13 @@ export class Mapa {
         : s === GR ? ((x + y) % 2 ? this.sprites.casaPalha : this.sprites.casaTelha) : s === CI ? this.sprites.casaBrasa : s === TR ? this.sprites.casaCachoeira
         : s === PL ? this.sprites.casaTrovao : s === PE ? this.sprites.casaCristal : this.sprites.casaMusgo;
       const X = x * P + P - Math.floor(spr.width / 2), Y = y * P + P - spr.height;
-      this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC);
-      if (spr.fumaca) { // fumacinha saindo da chaminé
+      const d = this.colar(spr, X, Y, { x, y }), fum = d.o.fumaca;
+      if (fum && d.alfa === 1) { // fumacinha saindo da chaminé
         const t = performance.now() / 1000;
         for (let i = 0; i < 4; i++) {
           const f = (t * 0.35 + i / 4 + h(x, y, 240)) % 1;
           this.ctx.fillStyle = `rgba(220,226,236,${(0.55 * (1 - f)).toFixed(2)})`;
-          const fx = X + spr.fumaca.x + Math.round(Math.sin(f * 5 + i) * 2 + f * 4), fy = Y + spr.fumaca.y - Math.round(f * 16);
+          const fx = d.X + fum.x + Math.round(Math.sin(f * 5 + i) * 2 + f * 4), fy = d.Y + fum.y - Math.round(f * 16);
           const tam = 1 + Math.floor(f * 3);
           this.px(fx, fy, tam, tam);
         }
@@ -1652,12 +1810,12 @@ export class Mapa {
     } else if (c === "c") { // cristais (cada um com sua cor) que brilham de vez em quando
       spr = this.sprites.cristais[Math.floor(v * this.sprites.cristais.length)];
       const X = x * P + Math.floor((P - spr.width) / 2), Y = y * P + P - spr.height;
-      this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC);
+      const d = this.colar(spr, X, Y);
       const t = performance.now() / 1000, k = Math.sin(t * 1.7 + x * 2.3 + y * 1.1);
       if (k > 0.85) {
         this.ctx.fillStyle = `rgba(255,255,255,${((k - 0.85) * 6).toFixed(2)})`;
-        const [bx, by] = spr.brilho;
-        this.px(X + bx, Y + by); this.px(X + bx - 1, Y + by); this.px(X + bx + 1, Y + by); this.px(X + bx, Y + by - 1); this.px(X + bx, Y + by + 1);
+        const [bx, by] = d.o.brilho.map((n, i) => n + (i ? d.Y : d.X));
+        this.px(bx, by); this.px(bx - 1, by); this.px(bx + 1, by); this.px(bx, by - 1); this.px(bx, by + 1);
       }
       return;
     } else if (c === "i") {
@@ -1670,7 +1828,7 @@ export class Mapa {
     } else if (c === "X") {
       spr = this.sprites.bau;
       const X = x * P + Math.floor((P - spr.width) / 2), Y = y * P + P - spr.height - 1;
-      this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC);
+      this.colar(spr, X, Y);
       const a = 0.35 + 0.3 * Math.sin(performance.now() / 400 + x); // brilho saindo da fresta
       this.ctx.fillStyle = `rgba(255,200,80,${a.toFixed(2)})`;
       this.px(X + 2, Y + 5, spr.width - 4, 1);
@@ -1678,17 +1836,17 @@ export class Mapa {
     } else if (c === "U") {
       spr = this.sprites.ruinasD[Math.floor(v * this.sprites.ruinasD.length)];
       const X = x * P + Math.floor((P - spr.width) / 2), Y = y * P + P - spr.height;
-      this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC);
+      const d = this.colar(spr, X, Y);
       const a = 0.4 + 0.4 * Math.sin(performance.now() / 700 + x * 3); // runas pulsando
       this.ctx.fillStyle = `rgba(255,60,30,${a.toFixed(2)})`;
-      for (const [sx, sy] of spr.runas) this.px(X + sx, Y + sy);
+      for (const [sx, sy] of d.o.runas) this.px(d.X + sx, d.Y + sy);
       return;
     } else if (c === "C") {
       const k = this.m.castelo;
       if (!k || x !== k.x || y !== k.y + k.h - 1) return; // desenha uma vez, pelo canto de baixo
       spr = this.sprites.castelo;
       const X = x * P + Math.floor((k.w * P - spr.width) / 2), Y = (k.y + k.h) * P - spr.height;
-      this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC);
+      this.colar(spr, X, Y);
       const t = performance.now() / 1000; // janelas com fogo tremulando
       for (const [jx, jy] of spr.janelas) {
         const a = 0.55 + 0.35 * Math.sin(t * 5 + jx * 0.7 + jy);
@@ -1699,9 +1857,12 @@ export class Mapa {
     } else if (c === "A") {
       const an = this.m.espiritual?.ancia;
       if (!an || x !== an.x || y !== an.y) return;
-      const a = this.arv.ancia;
+      const a = this.arv.pegar("ancia:0", 2);
       const X = x * P + Math.floor((P - a.width) / 2), Y = y * P + P - a.height;
-      this.ctx.drawImage(a, X * ESC, Y * ESC, a.width * ESC, a.height * ESC);
+      const alfa = this.transparencia(this.velhinha ??= {}, x, y, X, Y, a);
+      this.ctx.globalAlpha = alfa;
+      this.ctx.drawImage(a.img, X * ESC, Y * ESC);
+      this.ctx.globalAlpha = 1;
       const t = performance.now() / 1000;
       for (const [i, [lx, ly]] of a.luzes.entries()) {
         const k = 0.5 + 0.5 * Math.sin(t * 1.3 + i * 1.7);
@@ -1714,19 +1875,111 @@ export class Mapa {
     if (!spr) return;
     const subir = c === "H" ? 3 : 0; // a casa fica um pouco acima, com o tapete da porta à mostra
     const X = x * P + Math.floor((P - spr.width) / 2), Y = y * P + P - spr.height - subir;
-    this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC);
+    if (spr.fino) this.colar(spr, X, Y, c === "H" ? { x, y } : null);
+    else this.ctx.drawImage(spr, X * ESC, Y * ESC, spr.width * ESC, spr.height * ESC);
   }
 
-  montanha(x, y) {
+  // ---------- Árvores altas ----------
+  // Os desenhos de árvore usados em volta da tela que ainda não existem (o pintor.js faz antes de precisar)
+  arvoresPorPerto() {
+    const px = this.pos.x, py = this.pos.y, k = `${px >> 2},${py >> 2}`;
+    if (this.pertoDe !== k || !this.pertoLista) {
+      this.pertoDe = k; this.pertoLista = new Set();
+      for (let y = py - 16; y <= py + 20; y++) for (let x = px - 20; x <= px + 20; x++) {
+        const c = this.tile(x, y);
+        if ((c === "T" || c === "B") && this.dentro(x, y)) this.pertoLista.add(this.arvoreDe(x, y).spr);
+        else if (c === "A") this.pertoLista.add(this.arv.pegar("ancia:0", 2));
+        else if (c === "^" && this.dentro(x, y)) this.finos.pegar(this.nomeDaMontanha(x, y));
+        else if ("SRHhciWXUC".includes(c)) { const s = this.desenhoAntigo(c, x, y); if (s?.fino) this.finos.pegar(s.fino); }
+      }
+      const mg = this.m.miragem;
+      if (mg && Math.hypot(mg.x - px, mg.y - py) < 40) for (const n of this.arv.listas.palmeira) this.pertoLista.add(this.arv.pegar(n, 0));
+      const perto = (n) => Math.abs(n.x - px) < 22 && Math.abs(n.y - py) < 20;
+      for (const n of this.gente || []) if (perto(n)) { this.finos.pegar("gente-" + n.visual); this.finos.pegar(`gente-${n.visual}*`); }
+      for (const f of this.ossadas || []) if (perto(f)) this.finos.pegar(`fossil${f.enterrado ? "E" : ""}-${f.tipo}`);
+    }
+    for (const a of this.pertoLista) if (a.pronta) this.pertoLista.delete(a);
+    return this.pertoLista;
+  }
+
+  // Quem não pode sumir atrás de uma copa: o jogador, os moradores e as criaturas (em pixels de arte)
+  quemEstaAtras(dt) {
+    const jx = this.vis.x * P + 8, jy = this.vis.y * P + 16, v = this.cam, lista = [[jx, jy, 9, 30, 0.24]];
+    const por = (x, y, meia, alt, k) => { if (x > v.x - 20 && x < v.x + v.w + 20 && y > v.y && y < v.y + v.h + 40) lista.push([x, y, meia, alt, k]); };
+    for (const b of this.ambiente?.bichos || []) if (b.tipo.selvagem) por(b.x, b.y, 9, 18, 0.45);
+    this.atras = lista;
+    this.passoAlfa = Math.min(1, dt * 7);
+  }
+
+  // A copa fica meio transparente enquanto tem alguém atrás dela (muda aos poucos)
+  transparencia(a, x, y, X, Y, spr = a.spr, minimo = 0) {
+    if (!this.atras || this.capturando) return 1;
+    const pe = y * P + P, meio = X + spr.width / 2, raio = spr.width * 0.46;
+    let alvo = 1;
+    for (const [px, py, meia, alt, k] of this.atras) {
+      if (py > pe - 1 || py - alt > pe || py < Y + 3 || Math.abs(px - meio) > raio + meia * 0.5) continue;
+      if (py - alt > Y + spr.height * 0.74 && Math.abs(px - meio) > 6) continue; // só o tronco está na frente, e do lado
+      alvo = Math.min(alvo, k);
+    }
+    if (minimo && alvo < 1) alvo = alvo < 0.3 ? minimo : 0.72; // casas: só apagam bastante quando é o jogador que está atrás
+    a.alfa = (a.alfa ?? 1) + (alvo - (a.alfa ?? 1)) * this.passoAlfa;
+    if (a.alfa > 0.985) a.alfa = 1;
+    return a.alfa;
+  }
+
+  // O tamanho da árvore depende do que ela taparia: quanto mais importante, menor ela é
+  tamanhoDaArvore(x, y) {
+    const olha = (dx, alt, letras) => {
+      for (let j = 1; j <= alt; j++) for (let i = -dx; i <= dx; i++) if (letras.includes(this.tile(x + i, y - j)) || (j < 3 && this.temMorador(x + i, y - j))) return true;
+      return false;
+    };
+    if (olha(1, 2, "HhjWSRXUCoZ")) return 0;
+    if (this.temMorador(x, y - 3) || olha(1, 3, "HhjSRXUCo") || olha(1, 2, ".=,")) return 1;
+    for (let j = 1; j <= 3; j++) for (let i = -1; i <= 1; i++) if (this.temToca(x + i, y - j)) return j < 3 ? 0 : 1; // o buraco do esquilo e do pica-pau fica à vista
+    return h(x, y, 107) < 0.18 ? 1 : 2; // umas mais novas no meio
+  }
+  moradoresEm(lista) {
+    this.lugaresMoradores = new Set(lista.map((n) => n.y * this.m.largura + n.x));
+    this.cacheArvores?.clear();
+    for (let y = 0; y < this.m.altura; y++) for (let x = 0; x < this.m.largura; x++) if ("TB".includes(this.tile(x, y))) this.arvoreDe(x, y); // tudo escolhido no carregamento, nada para calcular andando
+  }
+  temMorador(x, y) { return !!this.lugaresMoradores?.has(y * this.m.largura + x); }
+  temToca(x, y) { return this.tile(x, y) === "T" && this.especieDe(x, y).startsWith("velha") && /Toca|Ninho/.test(this.especieDe(x, y)); }
+  especieDe(x, y) {
+    this.especies ??= new Map();
+    const k = y * this.m.largura + x;
+    if (!this.especies.has(k)) this.especies.set(k, this.escolherArvore(x, y));
+    return this.especies.get(k);
+  }
+
+  // Qual desenho antigo o mapa usa nesse tile (sem desenhar nada)
+  desenhoAntigo(ch, x, y) {
+    const antes = this.ctx;
+    let achou = null;
+    this.ctx = { antigo: true, drawImage: (s) => { achou ??= s; }, fillRect() {}, save() {}, restore() {} };
+    try { this.desenharObjeto(ch, x, y); } finally { this.ctx = antes; }
+    return achou;
+  }
+
+  nomeDaMontanha(x, y) {
+    this.nomesM ??= new Map();
+    const k = y * this.m.largura + x;
+    if (!this.nomesM.has(k)) this.nomesM.set(k, this.tipoDaMontanha(x, y).join(":"));
+    return this.nomesM.get(k);
+  }
+  tipoDaMontanha(x, y) {
     const s = this.soloT[y][x];
     const tipo = this.neveT[y][x] || s === NE ? "neve" : s === AR ? "arenito" : s === CI ? "basalto"
       : s === DM || s === DS ? "infernal" : s === ES ? "espiritual" : s === TR ? "terra" : s === PL ? "ardosia"
       : s === PE ? "granito" : s === FG ? "basalto" : s === DU ? "arenito" : "cinza";
     const k = Math.floor(h(x, y, 99) * VARIANTES_M);
     const cob = tipo === "cinza" ? this.pedraSolta(x, y)?.cobertura ?? null : null;
-    const chave = `${tipo}-${s}-${k}-${cob}`;
+    return ["montanha", tipo, s, k, cob ?? "null"];
+  }
+  montanha(x, y) { // a antiga (primeira pessoa e enquanto a fina não chega)
+    const chave = this.nomeDaMontanha(x, y), [, tipo, s, k, cob] = this.tipoDaMontanha(x, y);
     this.montanhas ??= new Map();
-    if (!this.montanhas.has(chave)) this.montanhas.set(chave, criarMontanha(tipo, s, k, cob));
+    if (!this.montanhas.has(chave)) this.montanhas.set(chave, criarMontanha(tipo, s, k, cob === "null" ? null : cob));
     return this.montanhas.get(chave);
   }
 
@@ -1760,52 +2013,56 @@ export class Mapa {
   arvoreDe(x, y) {
     this.cacheArvores ??= new Map();
     const chave = y * this.m.largura + x;
-    if (!this.cacheArvores.has(chave)) this.cacheArvores.set(chave, this.escolherArvore(x, y));
+    if (!this.cacheArvores.has(chave)) {
+      const borda = this.tile(x, y) === "B";
+      this.cacheArvores.set(chave, { spr: this.arv.pegar(this.especieDe(x, y), this.tamanhoDaArvore(x, y)),
+        dx: borda ? Math.round((h(x, y, 105) - 0.5) * 4) : 0, dy: borda ? Math.round(h(x, y, 106) * 2) : 0 });
+    }
     return this.cacheArvores.get(chave);
   }
 
   escolherArvore(x, y) {
     const A = this.arv, s = this.soloT[y][x], r = h(x, y, 99);
-    const pega = (lista, k = 0) => lista[Math.floor(h(x, y, 101 + k) * lista.length)];
+    const pega = (nome) => { const l = A.listas[nome]; return l[Math.floor(h(x, y, 101) * l.length)]; }; // "especie:variante"
     const perto = (R, f) => {
       for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) if (this.dentro(x + dx, y + dy) && f(x + dx, y + dy)) return true;
       return false;
     };
     const soloPerto = (alvo, R) => perto(R, (a, b) => this.soloT[b][a] === alvo);
     const neve = this.neveT[y][x] || s === NE;
-    const hibrida = () => pega([A.redondaEscura, A.pinheiroClaro, A.robusta][Math.floor(h(x, y, 104) * 3)]);
+    const hibrida = () => pega(["redondaEscura", "pinheiroClaro", "robusta"][Math.floor(h(x, y, 104) * 3)]);
 
     if (this.tile(x, y) === "B") {
-      const lista = neve ? A.bordaNeve : s === AR || s === DU ? A.bordaDeserto : s === CI || s === FG ? A.bordaVulcao : s === FL || s === PL ? A.bordaSombria
-        : s === ES ? A.bordaEspiritual : s === DM || s === DS ? A.bordaDemoniaca : s === TR ? A.bordaTropical
-        : s === PE ? A.bordaSombria : A.bordaCampo;
-      return { spr: pega(lista), dx: Math.round((h(x, y, 105) - 0.5) * 4), dy: Math.round(h(x, y, 106) * 2) };
+      const lista = neve ? "bordaNeve" : s === AR || s === DU ? "bordaDeserto" : s === CI || s === FG ? "bordaVulcao" : s === FL || s === PL ? "bordaSombria"
+        : s === ES ? "bordaEspiritual" : s === DM || s === DS ? "bordaDemoniaca" : s === TR ? "bordaTropical"
+        : s === PE ? "bordaSombria" : "bordaCampo";
+      return pega(lista);
     }
     let spr;
-    if (s === ES) return { spr: pega(A.espiritual), dx: 0, dy: 0 };
-    if (s === DM || s === DS) return { spr: pega(A.morta), dx: 0, dy: 0 };
-    if (s === TR) return { spr: perto(2, (a, b) => "~w".includes(this.tile(a, b))) ? pega(A.palmeira) : pega(A.tropical), dx: 0, dy: 0 };
-    if (s === PL || s === PE) return { spr: pega(A.seca), dx: 0, dy: 0 };
-    if (s === FG) return { spr: pega(A.queimada), dx: 0, dy: 0 };
-    if (s === AR) spr = perto(3, (a, b) => this.tile(a, b) === "~") ? pega(A.palmeira) : pega(A.seca);
+    if (s === ES) return pega("espiritual");
+    if (s === DM || s === DS) return pega("morta");
+    if (s === TR) return perto(2, (a, b) => "~w".includes(this.tile(a, b))) ? pega("palmeira") : pega("tropical");
+    if (s === PL || s === PE) return pega("seca");
+    if (s === FG) return pega("queimada");
+    if (s === AR) spr = perto(3, (a, b) => this.tile(a, b) === "~") ? pega("palmeira") : pega("seca");
     else if (s === CI) {
       const borda = perto(2, (a, b) => ![CI, LA, AG].includes(this.soloT[b][a]));
-      spr = borda || r < 0.35 ? pega(A.queimada) : r < 0.68 ? pega(A.rochaVulcanica) : pega(A.lavaEndurecida);
-    } else if (soloPerto(CI, 3)) spr = pega(A.queimada); // transição para o vulcão
-    else if (soloPerto(AR, 3) || soloPerto(DU, 3)) spr = pega(A.seca); // Parte 13: transição para o deserto, sem árvore verde
-    else if (neve || soloPerto(NE, 2)) spr = pega(A.pinheiroPoucaNeve);
+      spr = borda || r < 0.35 ? pega("queimada") : r < 0.68 ? pega("rochaVulcanica") : pega("lavaEndurecida");
+    } else if (soloPerto(CI, 3)) spr = pega("queimada"); // transição para o vulcão
+    else if (soloPerto(AR, 3) || soloPerto(DU, 3)) spr = pega("seca"); // Parte 13: transição para o deserto, sem árvore verde
+    else if (neve || soloPerto(NE, 2)) spr = pega("pinheiroPoucaNeve");
     else if (s === FL) {
       if (soloPerto(GR, 2)) spr = hibrida();
-      else if (r < 0.13) spr = r < 0.065 ? pega(A.velhaToca) : pega(A.velhaSombria);
-      else spr = pega(this.sprites.floresta);
+      else if (r < 0.13) spr = r < 0.065 ? pega("velhaToca") : pega("velhaSombria");
+      else spr = pega("floresta");
     } else if (soloPerto(FL, 2)) spr = hibrida();
     else {
       let bosque = 0;
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (this.tile(x + dx, y + dy) === "T") bosque++;
-      if (bosque >= 6 && r < 0.13) spr = r < 0.065 ? pega(A.velhaNinho) : pega(A.velha);
-      else spr = pega(this.sprites.arvores);
+      if (bosque >= 6 && r < 0.13) spr = r < 0.065 ? pega("velhaNinho") : pega("velha");
+      else spr = pega("arvores");
     }
-    return { spr, dx: 0, dy: 0 };
+    return spr;
   }
 
   // Lugares especiais usados pelo ambiente (tocas, ninhos, pedras com bicho, fumarolas)
@@ -1834,7 +2091,7 @@ export class Mapa {
 
   // Ponto mais alto da montanha do tile (em pixels de arte do mundo), para quem fica em cima dela
   picoDe(x, y) {
-    const spr = this.montanha(x, y);
+    const spr = this.finos.prontos.get(this.nomeDaMontanha(x, y)) || this.montanha(x, y);
     return { x: x * P - (MW - P) / 2 + spr.pico.x + 0.5, y: y * P + P - spr.height + spr.pico.y };
   }
 

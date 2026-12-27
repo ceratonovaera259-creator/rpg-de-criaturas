@@ -11,6 +11,7 @@ export class EscolhaPersonagem {
   constructor(som) {
     this.som = som;
     this.aoEscolher = null; // o main.js põe aqui quando o jogo carrega
+    this.aoTrocar = null; // a capa (inicio.js) também quer saber
     this.ocioso = new Ocioso();
     $("heroi-esq").onclick = () => this.girar(-1);
     $("heroi-dir").onclick = () => this.girar(1);
@@ -64,6 +65,7 @@ export class EscolhaPersonagem {
     localStorage.setItem("rpg-personagem", this.id);
     this.botaoUsar();
     this.som.iniciar(); this.som.tocar("missao", 0.5);
+    this.aoTrocar?.(this.id);
     this.aoEscolher?.(this.id);
   }
 

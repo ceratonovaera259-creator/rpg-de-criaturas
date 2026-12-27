@@ -324,6 +324,8 @@ export class PrimeiraPessoa {
     const ox = tx * P + P / 2 - larg / 2, oy = ty * P + P - alt + (grande ? 32 : 8); // canto de cima-esquerda, em pixels de arte
     const cap = this.capturar(larg, alt, ox, oy, () => this.mapa.desenharObjeto(c, tx, ty));
     const r = cap && { ...cap, wx: (ox + cap.x0 + cap.w / 2) / P, ergue: ty + 1 - (oy + cap.y0 + cap.h) / P, k: ALTURA[c] || [1, 1] };
+    if (r && (c === "T" || c === "B")) r.k = r.k.map((k) => k / this.mapa.arvoreDe(tx, ty).spr.fator); // na visão de cima elas cresceram; aqui já eram altas
+    if (r && c === "A") r.k = r.k.map((k) => k / 1.8);
     if (r && TEXTURA.has(c)) r.c = this.texturizar(r.c, c, tx, ty);
     this.objetos.set(chave, r);
     if (this.objetos.size > 6000) this.objetos.clear();
@@ -336,8 +338,8 @@ export class PrimeiraPessoa {
     g.imageSmoothingEnabled = false;
     g.setTransform(1 / ESC, 0, 0, 1 / ESC, -ox, -oy);
     const m = this.mapa, antes = m.ctx;
-    m.ctx = g;
-    try { desenhar(); } finally { m.ctx = antes; }
+    m.ctx = g; m.capturando = true;
+    try { desenhar(); } finally { m.ctx = antes; m.capturando = false; }
     const d = g.getImageData(0, 0, larg, alt).data;
     let x0 = larg, y0 = alt, x1 = -1, y1 = -1;
     for (let y = 0; y < alt; y++) {
@@ -556,7 +558,9 @@ export class PrimeiraPessoa {
     for (const n of npcs) {
       const p = projetar(n.x + 0.5, n.y + 0.5);
       if (!p) continue;
-      lista.push({ prof: p.prof, sx: p.sx, base: p.base, img: spriteMorador(n.visual, Math.sin(t * 1.7 + n.x) > 0.97), w: 14 / P, h: 20 / P, ergue: 0, sombra: 0.4, sr: 0.32, detalhe: true });
+      const f = this.mapa.finos.pegar(`gente-${n.visual}${Math.sin(t * 1.7 + n.x) > 0.97 ? "*" : ""}`);
+      if (f) lista.push({ prof: p.prof, sx: p.sx, base: p.base, img: f.img, w: (f.width * 0.75) / P, h: (f.height * 0.75) / P, ergue: 0, sombra: 0.4, sr: 0.32 });
+      else lista.push({ prof: p.prof, sx: p.sx, base: p.base, img: spriteMorador(n.visual, false), w: 14 / P, h: 20 / P, ergue: 0, sombra: 0.4, sr: 0.32, detalhe: true });
       const marca = n.id && this.moradores.marca(n.id);
       const bl = marca && this.balao(marca);
       if (bl) lista.push({ prof: p.prof - 0.01, sx: p.sx, base: p.base, img: bl.c, w: bl.w / P, h: bl.h / P, ergue: 20 / P + 0.12 + Math.sin(t * 3) * 0.04 });
@@ -1264,6 +1268,10 @@ export class PrimeiraPessoa {
 
   // placa por perto: mostra para onde vai cada caminho (como na visão de cima)
   desenharPlaca(ctx) {
+    for (const m of this.mapa.murais) { // o bilhete do mural
+      const d = Math.hypot(this.x - (m.x + 0.5), this.y - (m.y + 0.5));
+      if (d < 2.4) this.mapa.balaoDoMural(ctx, m, 800, 330, Math.min(1, (2.4 - d) * 2), this.mapa.muralPerto(this.mapa.pos) === m);
+    }
     const SETA = { norte: "↑", sul: "↓", leste: "→", oeste: "←" };
     let melhor = null, dm = 2.2;
     for (const p of this.mapa.placas) {

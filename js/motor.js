@@ -266,7 +266,7 @@ export class Motor {
         || (q.nivel && this.nivelYanjiro(e.yanjiro.xp) >= q.nivel))) e.paginas.push(id);
     }
   }
-  rota_anotacoes(req) { // {} lista · {salvar: {id?, titulo, texto}} · {apagar: id}
+  rota_anotacoes(req) { // {} lista · {salvar: {id?, titulo, texto, lugar?}} · {apagar: id}
     this.exigirJogo();
     const e = this.estado, s = req.salvar;
     if ("apagar" in req) e.anotacoes = e.anotacoes.filter((a) => a.id !== req.apagar);
@@ -274,10 +274,13 @@ export class Motor {
       if (typeof s?.titulo !== "string" || typeof s.texto !== "string") throw new ErroJogo("Anotação inválida.");
       const titulo = s.titulo.trim().slice(0, 60), texto = s.texto.trim().slice(0, 3000);
       if (!titulo && !texto) throw new ErroJogo("Escreva alguma coisa antes de guardar.");
-      let a = e.anotacoes.find((x) => x.id === s.id);
+      const lugar = s.lugar ?? null; // cada mural guarda um bilhete
+      if (lugar !== null && !(this.M.murais || []).some((m) => m.lugar === lugar)) throw new ErroJogo("Esse mural não existe.");
+      let a = e.anotacoes.find((x) => (lugar ? x.lugar === lugar : x.id === s.id));
       if (!a) {
         if (e.anotacoes.length >= 100) throw new ErroJogo("O diário está cheio! Apague uma anotação antiga primeiro.");
         a = { id: Math.max(0, ...e.anotacoes.map((x) => x.id)) + 1 };
+        if (lugar) a.lugar = lugar;
         e.anotacoes.push(a);
       }
       Object.assign(a, { titulo: titulo || "Sem título", texto, data: new Date().toLocaleDateString("pt-BR") });

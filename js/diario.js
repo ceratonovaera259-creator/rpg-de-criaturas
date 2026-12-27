@@ -13,16 +13,23 @@ export class Diario {
     this.filtro = "pendentes";
     this.sel = {}; // o que está escolhido em cada parte
     this.notas = [];
+    this.aoMudarNotas = null; // o mapa mostra os bilhetes nos murais
     $("diario-fechar").onclick = () => this.fechar();
     for (const b of document.querySelectorAll("#diario .aba")) b.onclick = () => this.irPara(b.dataset.aba);
     $("nota-cancelar").onclick = () => this.fecharEditor();
     $("nota-guardar").onclick = () => this.guardarNota();
+    $("nota-arrancar").onclick = async () => { // tirar o bilhete do mural
+      const b = $("nota-arrancar");
+      if (!b.dataset.certeza) { b.dataset.certeza = 1; b.textContent = "Arrancar mesmo?"; return; }
+      try { this.trocarNotas((await this.api.anotacoes({ apagar: this.nota })).anotacoes); this.fecharEditor(); this.som.tocar("pagina", 0.7); this.avisar("Você arrancou o bilhete do mural."); } catch (e) { this.avisar(e.message); }
+    };
     $("nota-editor").addEventListener("keydown", (e) => { // digitando, as teclas não são do jogo
       e.stopPropagation();
       if (e.key === "Escape") this.fecharEditor();
       else if (e.key === "Enter" && (e.ctrlKey || e.target.id === "nota-titulo")) { e.preventDefault(); e.ctrlKey ? this.guardarNota() : $("nota-texto").focus(); }
     });
   }
+  get ocupando() { return this.aberto || this.editando; } // o jogo espera
   get editando() { return !$("nota-editor").classList.contains("oculto"); }
 
   abrir(estado) {
@@ -32,7 +39,7 @@ export class Diario {
     el.classList.remove("oculto", "abrindo"); void el.offsetWidth; el.classList.add("abrindo");
     this.som.tocar("livro", 0.9);
     this.montar();
-    this.api.anotacoes().then((r) => { this.notas = r.anotacoes; if (this.aberto && this.aba === "notas") this.montar(); }).catch((e) => this.avisar(e.message));
+    this.api.anotacoes().then((r) => { this.trocarNotas(r.anotacoes); if (this.aberto && this.aba === "notas") this.montar(); }).catch((e) => this.avisar(e.message));
   }
   fechar() {
     if (this.editando) this.fecharEditor();
@@ -187,8 +194,14 @@ export class Diario {
 
   // ---------- anotações do jogador ----------
   fecharEditor() { $("nota-editor").classList.add("oculto"); document.activeElement?.blur(); }
-  abrirEditor(n = null) {
-    this.nota = n?.id ?? null;
+  trocarNotas(l) { this.notas = l; this.aoMudarNotas?.(l); }
+  // lugar: o mural onde o bilhete vai ficar (se já tem um lá, abre ele)
+  abrirEditor(n = null, lugar = n?.lugar ?? null) {
+    n ??= lugar ? this.notas.find((x) => x.lugar === lugar) : null;
+    this.nota = n?.id ?? null; this.lugar = lugar;
+    $("nota-onde").textContent = lugar ? `📌 Mural: ${lugar}` : ""; $("nota-onde").classList.toggle("oculto", !lugar);
+    const ar = $("nota-arrancar"); delete ar.dataset.certeza; ar.textContent = "Arrancar"; ar.classList.toggle("oculto", !(lugar && n));
+    $("nota-guardar").textContent = lugar ? "Pregar no mural" : "Guardar";
     $("nota-titulo").value = n?.titulo || ""; $("nota-texto").value = n?.texto || "";
     $("nota-editor").classList.remove("oculto");
     (n ? $("nota-texto") : $("nota-titulo")).focus();
@@ -196,22 +209,23 @@ export class Diario {
   async guardarNota() {
     try {
       const antes = new Set(this.notas.map((n) => n.id));
-      const r = await this.api.anotacoes({ salvar: { id: this.nota, titulo: $("nota-titulo").value, texto: $("nota-texto").value } });
-      this.notas = r.anotacoes;
+      const r = await this.api.anotacoes({ salvar: { id: this.nota, titulo: $("nota-titulo").value, texto: $("nota-texto").value, ...(this.lugar ? { lugar: this.lugar } : {}) } });
+      this.trocarNotas(r.anotacoes);
       this.sel.notas = this.nota ?? this.notas.find((n) => !antes.has(n.id))?.id;
-      this.fecharEditor(); this.som.tocar("escrever", 0.9); this.montar();
+      this.fecharEditor(); this.som.tocar("escrever", 0.9);
+      if (this.aberto) this.montar(); else this.avisar("Bilhete pregado no mural! Ele também fica guardado no diário.");
     } catch (e) { this.avisar(e.message); }
   }
 
   abaNotas(esq, dir) {
     this.titulo(esq, "Minhas anotações", `${this.notas.length} de 100`);
     this.botao(esq, "＋ Nova anotação", () => this.abrirEditor(), "principal");
-    const itens = this.notas.map((n) => ({ id: n.id, titulo: esc(n.titulo), sub: esc(n.data), ico: "📝" })).reverse();
+    const itens = this.notas.map((n) => ({ id: n.id, titulo: esc(n.titulo), sub: esc(n.lugar ? `${n.lugar} · ${n.data}` : n.data), ico: n.lugar ? "📌" : "📝" })).reverse();
     const id = this.escolha(itens);
-    this.linhas(esq, itens, id, "Este espaço é todo seu: planos, dicas, lugares para voltar...");
+    this.linhas(esq, itens, id, "Este espaço é todo seu: planos, dicas, lugares para voltar... Cada região também tem um mural para você deixar um bilhete.");
     const n = this.notas.find((x) => x.id === id);
     if (!n) { dir.innerHTML = `<div class="rabisco">📝</div>`; return; }
-    this.titulo(dir, esc(n.titulo), esc(n.data));
+    this.titulo(dir, esc(n.titulo), esc(n.lugar ? `📌 No mural: ${n.lugar} · ${n.data}` : n.data));
     const cx = document.createElement("div");
     cx.className = "corpo nota"; cx.textContent = n.texto;
     const pe = document.createElement("div");
@@ -219,7 +233,7 @@ export class Diario {
     this.botao(pe, "Editar", () => this.abrirEditor(n));
     const ap = this.botao(pe, "Apagar", async () => {
       if (!ap.dataset.certeza) { ap.dataset.certeza = 1; ap.textContent = "Apagar mesmo?"; return; }
-      try { this.notas = (await this.api.anotacoes({ apagar: n.id })).anotacoes; this.som.tocar("pagina", 0.7); this.montar(); } catch (e) { this.avisar(e.message); }
+      try { this.trocarNotas((await this.api.anotacoes({ apagar: n.id })).anotacoes); this.som.tocar("pagina", 0.7); this.montar(); } catch (e) { this.avisar(e.message); }
     });
     dir.append(cx, pe);
   }

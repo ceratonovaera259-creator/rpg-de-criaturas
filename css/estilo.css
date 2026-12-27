@@ -432,6 +432,8 @@ html.toque .aba { font-size: 21px; padding: 10px 22px 15px; }
 #nota-editor .papel { width: min(640px, 92vw); display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; background: #f3e4c0; border: 3px solid #8a4c34; border-radius: 8px; box-shadow: 0 14px 40px rgba(0, 0, 0, .6); animation: abre-ficha .2s ease-out both; }
 #nota-editor input, #nota-editor textarea { font: 18px/1.45 Georgia, "Noto Serif", serif; color: #3a2a1c; background: rgba(255, 252, 240, .7); border: 1.5px solid #b08a58; border-radius: 5px; padding: 7px 10px; -webkit-user-select: text; user-select: text; }
 #nota-editor input { font-weight: bold; }
+#nota-onde { margin: 0; font: bold 16px Georgia, "Noto Serif", serif; color: #7a3b2e; }
+#nota-arrancar { margin-right: auto; }
 #nota-editor textarea { height: 300px; resize: none; }
 html.toque #nota-editor { padding-top: 4px; } /* no celular fica no alto, livre do teclado */
 html.toque #nota-editor .papel { padding: 8px 12px; gap: 6px; width: min(760px, 86vw); }
@@ -453,8 +455,9 @@ html.com-inicio #inicio {
 #inicio.pronta #inicio-cena { opacity: 1; }
 #inicio-cena > * { position: absolute; image-rendering: auto; pointer-events: none; will-change: transform; }
 #inicio-cena .camada { left: -2.5%; top: -4.444%; width: 105%; height: 108.889%; }
-@media (max-aspect-ratio: 3/2) { #inicio-cena .pc-dragao { left: 7%; } } /* janela estreita: o dragão sai de cima do título */
+@media (max-aspect-ratio: 3/2) { #inicio-cena .ser:not(.parado) { left: 7%; } } /* janela estreita: o ser que voa sai de cima do título */
 #inicio-cena .heroi { left: 48.958%; top: 2.593%; width: 45.833%; height: 94.815%; }
+#inicio-cena .heroi, #inicio-cena .ser { transition: opacity .22s; }
 #inicio-cena .ar { inset: 0; width: 100%; height: 100%; }
 #inicio-lado { position: absolute; left: clamp(20px, 3.4vw, 80px); top: 5.5vh; width: clamp(270px, min(33vw, 60vh), 760px); display: flex; flex-direction: column; gap: 5vh; transition: opacity .35s, transform .35s; }
 #inicio-lado h1 { margin: 0; line-height: 0; }

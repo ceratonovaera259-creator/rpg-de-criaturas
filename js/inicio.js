@@ -2,12 +2,20 @@
 // No PC, Esc no meio do jogo abre o menu de pausa, com as mesmas configurações.
 // As imagens (img/pc-*.webp) são feitas por ferramentas/gerar_capa.py.
 import { CREDITOS, REDES } from "./creditos.js";
-import { EscolhaPersonagem } from "./escolha.js";
+import { EscolhaPersonagem, heroiEscolhido } from "./escolha.js";
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
-const QUADROS = 12, COLUNAS = 4, LH = 880, AH = 1024; // folha de quadros do Yanjiro (igual a capa_pc.js)
-const CAMADAS = [["pc-fundo", 5], ["pc-dragao", 11], ["pc-frente", 16], ["heroi", 16], ["pc-parceiros", 21]]; // [imagem, quanto desliza com o mouse]
+const QUADROS = 12, COLUNAS = 4, LH = 880, AH = 1024; // folha de quadros do personagem (igual a capa_pc.js)
+const CAMADAS = [["pc-fundo", 5], ["ser", 11], ["pc-frente", 16], ["heroi", 16], ["pc-parceiros", 21]]; // [imagem, quanto desliza com o mouse]
+// A capa de cada personagem: a folha dele, o ser do elemento, onde fica a mão aberta (na cena de 960 × 540) e as cores da luz e das faíscas
+const CAPAS = {
+  yanjiro: { folha: "pc-heroi", ser: "pc-dragao", mao: [784, 256], luz: "255,120,40", faiscas: ["#ffd84a", "#ff7a2a", "#c87aff"] },
+  sanjo: { folha: "pc-heroi-sanjo", ser: "pc-ser-sanjo", mao: [787, 268], luz: "138,76,255", faiscas: ["#b48aff", "#7a3fe0", "#e0ccff"] },
+  aeshren: { folha: "pc-heroi-aeshren", ser: "pc-ser-aeshren", mao: [784, 252], luz: "90,230,140", faiscas: ["#b8ffd0", "#4fd07e", "#ffffff"] },
+  velkram: { folha: "pc-heroi-velkram", ser: "pc-ser-velkram", mao: [806, 250], luz: "255,200,90", faiscas: ["#ffd25a", "#c9a071", "#fff2b8"], parado: true },
+  tharion: { folha: "pc-heroi-tharion", ser: "pc-ser-tharion", mao: [771, 252], luz: "170,195,255", faiscas: ["#ffffff", "#c9d6fa", "#a896e0"] },
+};
 const TOQUE = document.documentElement.classList.contains("toque"); // celular ou tablet (posta pelo index.html)
 const DICAS = TOQUE ? [
   "Toque no botão E perto de um morador para conversar e pegar missões.",
@@ -67,14 +75,13 @@ export class Inicio {
     this.camadas = CAMADAS.map(([n, quanto]) => {
       let el;
       if (n === "heroi") { el = document.createElement("canvas"); el.width = LH; el.height = AH; this.heroi = el.getContext("2d"); }
-      else { el = new Image(); el.src = `img/${n}.webp`; el.alt = ""; el.draggable = false; }
+      else { el = new Image(); if (n !== "ser") el.src = `img/${n}.webp`; el.alt = ""; el.draggable = false; }
       el.className = n === "heroi" ? "heroi" : `camada ${n}`;
       cena.append(el);
       return { el, quanto, nome: n };
     });
     const ar = document.createElement("canvas"); ar.className = "ar"; ar.width = 960; ar.height = 540; cena.append(ar);
     this.ar = ar.getContext("2d");
-    this.folha = new Image(); this.folha.src = "img/pc-heroi.webp";
     this.rodape();
     this.mouse = { x: 0, y: 0, vx: 0, vy: 0 };
     const mover = (e) => { this.mouse.x = (e.clientX / innerWidth) * 2 - 1; this.mouse.y = (e.clientY / innerHeight) * 2 - 1; };
@@ -82,8 +89,9 @@ export class Inicio {
     $("inicio-personagens").onclick = () => this.abrirPainel("personagens");
     $("inicio-opcoes").onclick = () => this.abrirPainel("opcoes");
     $("inicio-creditos").onclick = () => this.abrirPainel("creditos");
-    await Promise.allSettled([this.folha, ...this.camadas.map((c) => c.el).filter((e) => e.decode)].map((i) => i.decode())); // aparece tudo junto
-    this.heroi.drawImage(this.folha, 0, 0, LH, AH, 0, 0, LH, AH);
+    this.escolha.aoTrocar = (id) => { if (this.naCapa) { this.fecharPainel(); this.vestirCapa(id); } }; // trocou de personagem: a capa muda na hora
+    const fixas = this.camadas.filter((c) => c.el.decode && c.nome !== "ser").map((c) => c.el.decode());
+    await Promise.allSettled([this.vestirCapa(heroiEscolhido()), ...fixas]); // aparece tudo junto
     $("inicio").classList.add("pronta");
     $("inicio-comecar").focus({ preventScroll: true, focusVisible: false });
     requestAnimationFrame((t) => this.quadro(t));
@@ -96,6 +104,24 @@ export class Inicio {
     $("inicio").classList.add("gerando");
     $("gerando").setAttribute("aria-hidden", "false");
     await new Promise((ok) => setTimeout(ok, 420)); // deixa a tela trocar antes do trabalho pesado
+  }
+  // Põe na capa o personagem escolhido e o ser do elemento dele. A capa antiga só sai quando a nova já carregou
+  async vestirCapa(id) {
+    const vez = this.vez = (this.vez ?? 0) + 1, capa = CAPAS[id] ?? CAPAS.yanjiro, [folha, ser] = [capa.folha, capa.ser].map((n) => Object.assign(new Image(), { src: `img/${n}.webp`, alt: "", draggable: false }));
+    const primeira = !this.capa, camada = this.camadas.find((c) => c.nome === "ser"), tela = this.heroi.canvas;
+    try { await Promise.all([folha.decode(), ser.decode()]); } catch { if (primeira && id !== "yanjiro" && vez === this.vez) await this.vestirCapa("yanjiro"); return; } // sem internet e sem cópia guardada
+    if (vez !== this.vez || !this.camadas) return; // já escolheu outro, ou o jogo começou
+    if (!primeira) { // some e volta, bem rápido
+      for (const e of [tela, camada.el]) e.style.opacity = 0;
+      await new Promise((ok) => setTimeout(ok, 220));
+      if (vez !== this.vez || !this.camadas) return;
+    }
+    ser.className = `camada ser${capa.parado ? " parado" : ""}`; ser.style.opacity = primeira ? 1 : 0;
+    camada.el.replaceWith(ser); camada.el = ser;
+    this.capa = capa; this.folha = folha; this.ultimo = 0;
+    this.heroi.clearRect(0, 0, LH, AH); this.heroi.drawImage(folha, 0, 0, LH, AH, 0, 0, LH, AH);
+    ser.offsetWidth; // para o navegador perceber a mudança
+    for (const e of [tela, ser]) e.style.opacity = 1;
   }
   // Avança a barra. Devolve depois que a tela mostrou o passo (gerar o mundo ocupa o navegador inteiro)
   async passo(quanto, texto) {
@@ -111,11 +137,11 @@ export class Inicio {
     this.naCapa = false;
     document.activeElement?.blur();
     $("inicio").classList.add("saindo");
-    setTimeout(() => { document.documentElement.classList.remove("com-inicio"); $("inicio-cena").replaceChildren(); this.camadas = this.folha = null; }, 600);
+    setTimeout(() => { document.documentElement.classList.remove("com-inicio"); $("inicio-cena").replaceChildren(); this.camadas = this.folha = this.capa = null; }, 600);
   }
 
   quadro(agora) {
-    if (!this.camadas || $("inicio").classList.contains("gerando")) return; // durante a geração a cena fica quieta
+    if (!this.camadas || !this.capa || $("inicio").classList.contains("gerando")) return; // durante a geração a cena fica quieta
     requestAnimationFrame((t) => this.quadro(t));
     if (this.parado) { if (!this.quieta) { this.quieta = true; this.ar.clearRect(0, 0, 960, 540); for (const c of this.camadas) c.el.style.transform = ""; } return; }
     this.quieta = false;
@@ -124,25 +150,25 @@ export class Inicio {
     m.vx += (m.x - m.vx) * 0.05; m.vy += (m.y - m.vy) * 0.05;
     const e = $("inicio-cena").clientWidth / 960;
     for (const c of this.camadas) {
-      const voa = c.nome === "pc-dragao" ? [Math.sin(t * 0.45) * 5, Math.sin(t * 0.8) * 5] : [0, 0];
+      const voa = c.nome === "ser" ? this.capa.parado ? [0, Math.sin(t * 0.9) * 2.5] : [Math.sin(t * 0.45) * 5, Math.sin(t * 0.8) * 5] : [0, 0];
       c.el.style.transform = `translate3d(${(-m.vx * c.quanto + voa[0]) * e}px, ${(-m.vy * c.quanto * 0.45 + voa[1]) * e}px, 0)`;
     }
     const q = Math.floor(t * 7.5) % QUADROS;
     if (q !== this.ultimo) { this.ultimo = q; this.heroi.clearRect(0, 0, LH, AH); this.heroi.drawImage(this.folha, (q % COLUNAS) * LH, Math.floor(q / COLUNAS) * AH, LH, AH, 0, 0, LH, AH); }
     this.particulas(t, -m.vx, -m.vy);
   }
-  // brasas da chama, vaga-lumes da floresta, brilho do vulcão e uma estrela cadente de vez em quando
+  // faíscas do elemento, vaga-lumes da floresta, brilho do vulcão e uma estrela cadente de vez em quando
   particulas(t, mx, my) {
     const g = this.ar, sorte = (i, n) => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); };
     g.clearRect(0, 0, 960, 540);
     const luz = (x, y, r, cor, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${cor},${a})`); q.addColorStop(1, `rgba(${cor},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
     g.globalCompositeOperation = "lighter";
-    const hx = mx * 16, hy = my * 7;
-    luz(784 + hx, 250 + hy, 88, "255,120,40", 0.26 + 0.05 * Math.sin(t * 9) + 0.04 * Math.sin(t * 13.7));
+    const hx = mx * 16, hy = my * 7, { mao: [X, Y], luz: cor, faiscas } = this.capa;
+    luz(X + hx, Y - 6 + hy, 88, cor, 0.26 + 0.05 * Math.sin(t * 9) + 0.04 * Math.sin(t * 13.7));
     luz(842 + mx * 5, 180 + my * 2, 62, "255,80,30", 0.2 + 0.1 * Math.sin(t * 1.3));
-    for (let i = 0; i < 30; i++) { // brasas subindo da mão
-      const v = (t * (0.22 + sorte(i, 1) * 0.22) + sorte(i, 2)) % 1, x = 784 + hx + (sorte(i, 3) - 0.5) * 22 + Math.sin(t * 2 + i) * 9 * v + v * 34, y = 256 + hy - v * 170, r = (1 - v) * (1 + sorte(i, 4) * 1.5);
-      g.fillStyle = ["#ffd84a", "#ff7a2a", "#c87aff"][i % 3]; g.globalAlpha = Math.min(1, v * 8) * (1 - v); g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    for (let i = 0; i < 30; i++) { // faíscas subindo da mão
+      const v = (t * (0.22 + sorte(i, 1) * 0.22) + sorte(i, 2)) % 1, x = X + hx + (sorte(i, 3) - 0.5) * 22 + Math.sin(t * 2 + i) * 9 * v + v * 34, y = Y + hy - v * 170, r = (1 - v) * (1 + sorte(i, 4) * 1.5);
+      g.fillStyle = faiscas[i % 3]; g.globalAlpha = Math.min(1, v * 8) * (1 - v); g.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
     g.globalAlpha = 1;
     for (let i = 0; i < 24; i++) { // vaga-lumes

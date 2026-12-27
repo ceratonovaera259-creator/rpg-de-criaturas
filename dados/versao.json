@@ -1,7 +1,10 @@
 {
- "versao": "5.1",
+ "versao": "5.5",
  "novidades": [
-  "DESEMPENHO: andar pelo mapa ficou bem mais liso, sem as travadinhas, principalmente no celular. O visual continua o mesmo.",
-  "SOM: corrigidos os cortes e estalos. Trovões, urros e rugidos agora tocam até o fim."
+  "CAPA NOVA PARA CADA PERSONAGEM: escolha em Personagens e a tela inicial muda, com o elemento e o ser dele.",
+  "MURAIS: cada região tem um. Chegue perto, aperte E e deixe um bilhete seu pregado ali.",
+  "ÁRVORES: todas redesenhadas, bem maiores e mais detalhadas, em todas as regiões.",
+  "Quando você passa atrás de uma árvore ou casa, ela fica transparente para não te esconder.",
+  "CASAS, MONTANHAS E MORADORES: redesenhados com muito mais detalhe. Cada vila tem o próprio estilo."
  ]
 }

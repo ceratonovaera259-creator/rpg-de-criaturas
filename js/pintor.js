@@ -21,6 +21,8 @@ export class Pintor {
   receber(r) {
     this.pedidos.delete(r.chave);
     if (r.andar) guardarAndar(r.chave, r.andar);
+    else if (r.fino) this.mapa.finos.receber(r.nome, r.fino);
+    else if (r.arvore) { const [e, v, t] = r.nome.split(":"), a = this.mapa.arv.pegar(`${e}:${v}`, +t); if (!a.pronta) a.receber(r.arvore); }
     else this.mapa.guardarPedaco(r.ci, new ImageData(r.cores, r.w, r.h), r.solo);
   }
   pedir(chave, corpo) {
@@ -39,6 +41,14 @@ export class Pintor {
     for (const q of quadrosDoAndar(heroi, sobretudo, dir)) {
       if (this.pedidos.size >= JUNTOS) return;
       if (!temAndar(q.chave)) this.pedir(q.chave, { op: q.op });
+    }
+    for (const a of this.mapa.arvoresPorPerto()) { // árvores que ainda vão aparecer
+      if (this.pedidos.size >= JUNTOS) return;
+      if (!a.pronta) this.pedir(`arvore${a.nome}`, { arvore: a.nome });
+    }
+    for (const nome of this.mapa.finos.fila) { // casas, montanhas, moradores...
+      if (this.pedidos.size >= JUNTOS) return;
+      this.pedir(`fino${nome}`, { fino: nome });
     }
     for (const ci of emVolta) this.chao(ci);
   }

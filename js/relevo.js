@@ -290,7 +290,7 @@ export class Relevo {
     const ch = this.mapa.m.linhas[y][x], cfg = BLOCO[ch];
     const m = this.mapa, antes = m.ctx;
     let achou = null;
-    m.ctx = { drawImage: (s, dx, dy) => { achou ??= { s, dy }; }, fillRect() {}, fillStyle: "", globalAlpha: 1, save() {}, restore() {} };
+    m.ctx = { antigo: true, drawImage: (s, dx, dy) => { achou ??= { s, dy }; }, fillRect() {}, fillStyle: "", globalAlpha: 1, save() {}, restore() {} };
     try { m.desenharObjeto(ch, x, y); } catch {} finally { m.ctx = antes; }
     let b = null;
     if (achou && cfg) {
@@ -313,7 +313,7 @@ export class Relevo {
   desenhoDe(ch, x, y) {
     const m = this.mapa, antes = m.ctx;
     let achou = null;
-    m.ctx = { drawImage: (s) => { achou ??= s; }, fillRect() {}, fillStyle: "", globalAlpha: 1, save() {}, restore() {} };
+    m.ctx = { antigo: true, drawImage: (s) => { achou ??= s; }, fillRect() {}, fillStyle: "", globalAlpha: 1, save() {}, restore() {} };
     try { m.desenharObjeto(ch, x, y); } catch {} finally { m.ctx = antes; }
     return achou;
   }

@@ -1,6 +1,8 @@
 // Beta 3.0: moradores das vilas (quem dá as missões), os fósseis do deserto e o
 // "!"/"?" em cima da cabeça de quem tem missão. Tudo desenhado em pixel art (14×20).
 
+import { pintarGente } from "./gente.js";
+
 const T = 16;
 const BASE = [
   "....KKKKKK....",
@@ -114,13 +116,15 @@ function sprite(visual, piscando) {
   return c;
 }
 
-// retrato grande para a caixa de diálogo
+// retrato grande para a caixa de diálogo: do peito para cima, no traço fino
 export function desenharRetrato(canvas, visual) {
-  const g = canvas.getContext("2d");
+  const g = canvas.getContext("2d"), { w, h: alt, cores } = pintarGente(visual), c = document.createElement("canvas");
+  c.width = w; c.height = alt;
+  c.getContext("2d").putImageData(new ImageData(cores, w, alt), 0, 0);
   g.clearRect(0, 0, canvas.width, canvas.height);
   g.imageSmoothingEnabled = false;
-  const e = Math.floor(Math.min(canvas.width / 14, canvas.height / 20));
-  g.drawImage(sprite(visual, false), Math.floor((canvas.width - 14 * e) / 2), Math.floor((canvas.height - 20 * e) / 2), 14 * e, 20 * e);
+  const e = Math.max(1, Math.floor(canvas.width / 42)), topo = visual === "menino" ? 24 : 0;
+  g.drawImage(c, Math.floor((canvas.width - w * e) / 2), 4 - topo * e, w * e, alt * e);
 }
 
 export class Moradores {
@@ -128,8 +132,10 @@ export class Moradores {
     this.m = mapa;
     this.npcs = dados.npcs;
     this.missoes = dados.missoes;
+    mapa.moradoresEm(Object.values(dados.npcs)); // as árvores perto deles ficam menores
     // os 3 da missão + os do Grande Deserto (Parte 13), sempre nessa ordem (o save guarda "fossil:N")
     this.fosseis = [...(dados.fosseis || []), ...(mapa.m.fosseis || [])];
+    mapa.gente = Object.values(dados.npcs); mapa.ossadas = this.fosseis; // o pintor deixa os desenhos finos prontos antes
     this.estado = null;
     this.visitante = null; // quem vem até o jogador (ex.: o Arqueólogo com o antídoto)
   }
@@ -180,17 +186,21 @@ export class Moradores {
 
   desenharLinha(linha, t) {
     // quem foi visitar o jogador não fica parado na vila ao mesmo tempo
-    const lista = Object.entries(this.npcs).filter(([id]) => id !== this.visitante?.npc).map(([id, n]) => ({ id, ...n }));
+    this.porLinha ??= Object.entries(this.npcs).reduce((m, [id, n]) => m.set(n.y, [...(m.get(n.y) || []), { id, ...n }]), new Map());
+    const lista = [...(this.porLinha.get(linha) || [])];
     if (this.visitante) lista.push(this.visitante);
     for (const n of lista) {
+      if (n.id && n.id === this.visitante?.npc) continue;
       if (n.y !== linha) continue;
       const x = n.x * T + 1, y = n.y * T + T - 20;
       const piscando = Math.sin(t * 1.7 + n.x) > 0.97;
       const ctx = this.m.ctx;
       ctx.globalAlpha = 0.25; ctx.fillStyle = "#000"; this.m.px(x + 2, y + 19, 10, 2); ctx.globalAlpha = 1;
-      ctx.drawImage(sprite(n.visual, piscando), x * 3, y * 3, 14 * 3, 20 * 3);
+      const f = this.m.finos.pegar(`gente-${n.visual}${piscando ? "*" : ""}`) || this.m.finos.prontos.get("gente-" + n.visual);
+      if (f) ctx.drawImage(f.img, x * 3 + 21 - f.img.width / 2, y * 3 + 60 - f.img.height + 2);
+      else ctx.drawImage(sprite(n.visual, piscando), x * 3, y * 3, 14 * 3, 20 * 3);
       const marca = n.id && this.marca(n.id);
-      if (marca) this.balao(x + 7, y - 4 + Math.round(Math.sin(t * 3) * 1), marca);
+      if (marca) this.balao(x + 7, y - (f ? (n.visual === "menino" ? 5 : 11) : 4) + Math.round(Math.sin(t * 3) * 1), marca);
     }
   }
   balao(cx, y, marca) {
@@ -210,7 +220,9 @@ export class Moradores {
     this.fosseis.forEach((f, i) => {
       const cx = f.x * T + 8, cy = f.y * T + 10;
       if (cx < v.x - 64 || cx > v.x + v.w + 64 || cy < v.y - 64 || cy > v.y + v.h + 64) return;
-      this.osso(f.tipo, cx, cy, f.enterrado);
+      const o = this.m.finos.pegar(`fossil${f.enterrado ? "E" : ""}-${f.tipo}`);
+      if (o) this.m.ctx.drawImage(o.img, (cx - o.cx) * 3, (cy - o.cy) * 3);
+      else this.osso(f.tipo, cx, cy, f.enterrado);
       if (this.marcado(i)) this.bandeira(cx + 18, cy - 4, t);
     });
   }
