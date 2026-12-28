@@ -464,7 +464,7 @@ export class Mapa {
     this.placas = this.m.placas || [];
     this.murais = this.m.murais || [];
     this.muralNoTile = new Map(this.murais.map((m) => [m.y * this.m.largura + m.x, m]));
-    this.bilhetes = new Map(); // nome do lugar → os bilhetes daquele mural (um de cada personagem)
+    this.bilhetes = new Map(); // nome do lugar → os bilhetes daquele mural (um de cada personagem, mais as respostas)
     this.pintor = this.finos.pintor = new Pintor(this);
   }
 
@@ -1411,7 +1411,7 @@ export class Mapa {
     }
   }
   balaoDoMural(ctx, m, meio, base, alfa, perto) { // também usado na primeira pessoa
-    const todos = this.bilhetes.get(m.lugar) || [], mais = todos.length - 1, meu = todos.some((n) => !n.autor || n.autor === this.heroi);
+    const todos = this.bilhetes.get(m.lugar) || [], mais = todos.length - 1, meu = todos.some((n) => !("responde" in n) && (!n.autor || n.autor === this.heroi));
     const papel = this.linhasDoBilhete(m), linhas = papel ? (mais > 0 ? [...papel, `+ ${mais} ${mais > 1 ? "respostas" : "resposta"}`] : papel) : [`Mural: ${m.lugar}`], dica = perto ? (papel ? `${this.teclaL ?? "L"} · ler   ${this.teclaE ?? "E"} · ${meu ? "mudar" : "responder"}` : `${this.teclaE ?? "E"} · deixar um bilhete`) : null;
     ctx.save(); this.letraMaior(ctx, meio, base); ctx.globalAlpha = alfa; ctx.textAlign = "left";
     const fonte = (i) => (i ? "14px" : "bold 15px") + ' Georgia, "Noto Serif", serif';
@@ -2125,7 +2125,7 @@ export class Mapa {
     const passo = anda ? (((this.passos % 2) + 1 - falta) / 2) % 1 : null;
     this.ocioso ??= new Ocioso();
     this.ocioso.trocar(this.heroi); // cada personagem tem as próprias animações
-    this.ocioso.passar(Math.max(0, Math.min(0.1, t - (this.tOcioso ?? t))), !anda && !this.ocupado?.());
+    this.ocioso.passar(Math.max(0, Math.min(0.1, t - (this.tOcioso ?? t))), !anda && (this.cena || !this.ocupado?.())); // cena: ele registrando um bilhete
     this.tOcioso = t;
     desenharPersonagem(ctx, px, py, { heroi: this.heroi, chao: this.tile(this.pos.x, this.pos.y), dir: this.dir, passo, t, piscando: !anda && t % 3.5 < 0.13, sobretudo: this.sobretudo, ocioso: this.ocioso, escala: ESC });
 

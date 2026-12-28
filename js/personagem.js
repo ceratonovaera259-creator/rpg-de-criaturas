@@ -215,6 +215,8 @@ function frente(o) {
     if (sob) ombreiras(b, yo, r);
     if (o.livro) livro(b, o.livro, yo);
     [-1, 1].forEach((s, i) => { const k = o.bracos[i]; if (k?.naFrente) braco(b, [s * 18.6, -65.5 + yo], [k.c[0], k.c[1] + yo], [k.p[0], k.p[1] + yo], s, manga); });
+    if (o.camera) camera(b, o.camera[0], o.camera[1] + yo); // por cima das mãos, que seguram dos lados
+    if (o.pena) pena(b, o.pena[0], o.pena[1] + yo);
   }
   return b;
 }
@@ -378,6 +380,16 @@ function livro(b, { x, y, q, vira: f = 0 }, yo) {
   });
 }
 
+function camera(b, x, y, lado = false) { // de frente a lente aparece; de lado ela aponta para onde ele olha
+  parte(b, "linha", (c) => {
+    if (lado) { c.poli("cam", [[x - 4, y - 5], [x + 3, y - 5], [x + 3, y + 5], [x - 4, y + 5]]); c.poli("camS", [[x + 3, y - 3], [x + 8, y - 4], [x + 8, y + 4], [x + 3, y + 3]]); c.ponto("lente", x + 7, y - 2, 1, 4); c.ponto("camLuz", x - 3, y - 4, 5, 1); c.ponto("camS", x - 2, y - 7, 4, 2); return; }
+    c.poli("cam", [[x - 8, y - 5], [x + 8, y - 5], [x + 8, y + 6], [x - 8, y + 6]]); c.poli("camS", [[x - 8, y + 3], [x + 8, y + 3], [x + 8, y + 6], [x - 8, y + 6]]);
+    c.ponto("camLuz", x - 7, y - 4, 14, 1); c.ponto("camS", x - 3, y - 7, 6, 2); c.ponto("verm", x + 5, y - 3, 2, 2);
+    c.el("camS", x, y + 0.6, 4.4, 4.4); c.el("lente", x, y + 0.6, 2.7, 2.7); c.ponto("branco", x - 1.4, y - 1, 1.4, 1.4);
+  });
+}
+function pena(b, x, y) { parte(b, "linha", (c) => { c.poli("pena", [[x, y], [x + 1.6, y - 1], [x + 6, y - 11], [x + 3, y - 10]]); c.ponto("tinta", x - 0.5, y - 0.5, 1.6, 1.6); }); }
+
 // ---------- de costas ----------
 function costas(o) {
   const b = new Camada(), r = o.resp, p = o.passo, L = p === null ? 0 : Math.sin(p * 6.2832), y = (p ? Math.abs(Math.cos(p * 6.2832)) * -1.2 : 0) - r * 0.4, yo = y - r * 1.5, sob = o.sobretudo;
@@ -424,7 +436,7 @@ function costas(o) {
     c.poli("faixa", [[-22 + v, -11.6], [22 + v, -11.6], [22 + v, -9.6], [-22 + v, -9.6]], true); // barra roxa
     c.traco("sobS2", [[0, -40 + y], [0, -26], [v, -8]]);
   });
-  [-1, 1].forEach((s) => { const k = -L * s * 3.2; braco(b, [s * (18.6 + r), -65.5 + yo], [s * (24 + r * 0.9), -53.5 + yo * 0.8], [s * (23.4 - Math.abs(k) * 0.5), -42 + yo * 0.6 - k], s, manga); });
+  [-1, 1].forEach((s, i) => { const m = o.bracos?.[i]; if (m) return braco(b, [s * (18.6 + r), -65.5 + yo], [m.c[0], m.c[1] + yo], [m.p[0], m.p[1] + yo], s, manga); const k = -L * s * 3.2; braco(b, [s * (18.6 + r), -65.5 + yo], [s * (24 + r * 0.9), -53.5 + yo * 0.8], [s * (23.4 - Math.abs(k) * 0.5), -42 + yo * 0.6 - k], s, manga); });
   if (sob) { ombreiras(b, yo, r); if (P.roupa.capuz) capuz(b, yo); }
   // cabelo: mais liso atrás, cai até o começo das costas
   const yh = -71.5 + y - r * 1.3;
@@ -536,7 +548,9 @@ function perfil(o) {
   }
   medida(P.corpo);
   // braço da frente
-  braco(b, [-1 + g * 0.3, -64.5 + yo], [-3 - bal * 8, -52.6 + yo], [1.6 - bal * 13, -41.6 + yo - Math.abs(bal) * 3], -1, manga);
+  const mao = o.mira; // 0..1: a câmera na altura dos olhos
+  if (mao) { camera(b, 6 + mao * 11, -48 - mao * 29 + yo, true); braco(b, [-1 + g * 0.3, -64.5 + yo], [2 + mao * 5, -52.6 - mao * 3 + yo], [6 + mao * 7, -43 - mao * 29 + yo], -1, manga); }
+  else braco(b, [-1 + g * 0.3, -64.5 + yo], [-3 - bal * 8, -52.6 + yo], [1.6 - bal * 13, -41.6 + yo - Math.abs(bal) * 3], -1, manga);
   if (sob) ombreiras(b, yo, r, 1);
   return b;
 }
@@ -546,8 +560,8 @@ const suave = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * 
 const entre = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // Braços e livro em cada momento de olhar o diário: mão no bolso, tira, abre, lê virando folhas, fecha e guarda
-function poseDiario(t) {
-  const D = DURACAO.diario, SOLTO = [[-24, -53.5], [-23.4, -42]], BOLSO = [[-25.6, -53], [-13.6, -38]], LENDO = [[-22.6, -52], [-9.4, -52.6]], SOLTA = [[24, -53.5], [23.4, -42]], APOIA = [[22.6, -52], [9.4, -52.6]];
+function poseDiario(t, D = DURACAO.diario) {
+  const SOLTO = [[-24, -53.5], [-23.4, -42]], BOLSO = [[-25.6, -53], [-13.6, -38]], LENDO = [[-22.6, -52], [-9.4, -52.6]], SOLTA = [[24, -53.5], [23.4, -42]], APOIA = [[22.6, -52], [9.4, -52.6]];
   const volta = D - t, k = Math.min(t, volta); // guardar é o contrário de tirar
   const mist = (A, B, q) => ({ c: entre(A[0], B[0], q), p: entre(A[1], B[1], q) });
   let dir, esq = mist(SOLTA, APOIA, suave((k - 1.3) / 0.6)), liv = null;
@@ -563,6 +577,28 @@ function poseDiario(t) {
   if (liv && liv.vira) esq.p = [9.4 - Math.sin(liv.vira * Math.PI) * 7, -52.6 - Math.sin(liv.vira * Math.PI) * 5]; // a mão vira a folha
   const pronto = (o) => ({ ...o, naFrente: k > 1.6 });
   return { bracos: [pronto(dir), pronto(esq)], livro: liv, lendo: k > 1.7 };
+}
+
+// Registro de um bilhete: olha o mural (0 a 1,4 s), saca a câmera virado para a tela, mira no mural e fotografa (3,2 s), e escreve no diário (4 s em diante)
+export const REGISTRO = { camera: 1.4, mira: 2.4, foto: 3.2, diario: 4 };
+function poseRegistro(t, dir) {
+  const R = REGISTRO, v = { vento: 0.8 };
+  if (t < R.camera) return { ...v, dir, desce: t > 0.35 && t < 0.95 ? -1 : 0 }; // estica o corpo para ler melhor
+  if (t < R.mira) { // a mão vai ao bolso e volta com a câmera
+    const k = t - R.camera, q = suave((k - 0.35) / 0.45), bolso = suave(k / 0.3);
+    const a = q > 0 ? { c: entre([-25.6, -53], [-23, -53], q), p: entre([-13.6, -38], [-10, -54], q) } : { c: entre([-24, -53.5], [-25.6, -53], bolso), p: entre([-23.4, -42], [-13.6, -38], bolso) };
+    return { ...v, dir: "baixo", bracos: [{ ...a, naFrente: q > 0 }, { c: entre([24, -53.5], [23, -53], q), p: entre([23.4, -42], [10, -54], q), naFrente: q > 0.5 }], camera: q > 0 ? [a.p[0] + 10 * q, a.p[1] - 2] : null };
+  }
+  if (t < R.diario) { // mirando: sobe, segura e abaixa
+    const q = suave((t - R.mira) / 0.35) * (1 - suave((t - R.diario + 0.35) / 0.35));
+    if (dir === "esquerda" || dir === "direita") return { ...v, dir, mira: Math.max(0.05, q) };
+    const alto = (s) => ({ c: entre([s * 24, -53.5], [s * 26, -62], q), p: entre([s * 10, -54], [s * 11, -76], q), naFrente: true });
+    return { ...v, dir, bracos: [alto(-1), alto(1)], camera: [0, -56 - 23 * q] };
+  }
+  const D = DURACAO.registro - R.diario, k = t - R.diario, p = poseDiario(k, D); // o mesmo livro de ler, agora com a pena
+  const e = suave((k - 1.7) / 0.3) * (1 - suave((k - D + 2) / 0.3));
+  if (e > 0 && p.livro) { const x = -8 + ((k * 1.6) % 1) * 7, y = -61 + Math.sin(k * 30) * 0.9; p.bracos[0] = { c: entre(p.bracos[0].c, [-24, -55], e), p: entre(p.bracos[0].p, [x + 1, y - 2], e), naFrente: false }; if (e > 0.9) p.pena = [x, y]; p.livro.vira = 0; }
+  return { ...v, dir: "baixo", ...p };
 }
 
 /** Monta um quadro. op: heroi, dir, sobretudo, piscando, passo (null parado, 0..1 andando), resp 0..1, fase 0..1 e vento do cabelo. */
@@ -672,6 +708,11 @@ export function desenharPersonagem(ctx, px, py, { heroi = "yanjiro", dir, passo 
     const q = Math.floor(ocioso.t * 12);
     Object.assign(op, { dir: "baixo", fase: (q / 24) % 1, resp: 0.2, ...poseDiario(q / 12) });
     chave = `${quem}|d${q}|${piscando}`;
+  } else if (nome === "registro") {
+    const q = Math.floor(ocioso.t * 12), r = poseRegistro(q / 12, dir);
+    Object.assign(op, { fase: (q / 24) % 1, resp: 0.2 }, r);
+    desce = r.desce ?? 0;
+    chave = `${quem}|g${q}|${dir}|${piscando}`;
   } else if (pose) {
     const q = Math.floor(ocioso.t * 12);
     Object.assign(op, { fase: (q / 14) % 1 }, pose, { piscando: piscando || !!pose.piscando });

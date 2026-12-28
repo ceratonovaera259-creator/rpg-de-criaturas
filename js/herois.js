@@ -3,7 +3,8 @@
 import { criarPaleta } from "./pincel.js";
 
 // segundos de cada animação de quando está parado
-export const DURACAO = { folego: 6.4, cabelo: 6, chamas: 7.5, diario: 10, vento: 8.5, serpente: 10, rochas: 10, urso: 9.5, energia: 10.5, espalha: 9.5, trevas: 8.5, dragao: 11 };
+export const DURACAO = { folego: 6.4, cabelo: 6, chamas: 7.5, diario: 10, vento: 8.5, serpente: 10, rochas: 10, urso: 9.5, energia: 10.5, espalha: 9.5, trevas: 8.5, dragao: 11,
+  registro: 9 }; // registro: olha o mural, tira a foto e anota (só quando ele lê o bilhete de um amigo; não entra no sorteio)
 export const NOMES_ANIMACAO = {
   folego: "Respirar fundo", cabelo: "Cabelo ao vento", diario: "Ler o diário", chamas: "Chamas", vento: "Invocar o vento", serpente: "Serpente do olhar tríplice",
   rochas: "Rochas flutuando", urso: "Urso de pedra", energia: "Energia emanando", espalha: "Energia no ambiente", trevas: "Trevas", dragao: "Dragão de escuridão",
@@ -17,6 +18,7 @@ const BASE = { // as cores do Yanjiro; os outros trocam só o que é deles
   calca: "#2b2932", calcaLuz: "#45424f", calcaS: "#1a181f", laco: "#f26a2c", lacoLuz: "#ff9a55", lacoS: "#b8471e",
   palha: "#dcbc7c", palhaS: "#a98648", tira: "#9a2b2b", sob: "#f0eef6", sobS: "#cbc5da", sobS2: "#a39bbb", faixa: "#7b48c4", faixaS: "#5a3096", sobLuz: "#ffffff",
   capa: "#7a3b2e", capaS: "#54241b", folha: "#f7ecd0", folhaS: "#d6c49a", tinta: "#8a7458",
+  cam: "#3a3f4c", camS: "#22252e", camLuz: "#7c869c", lente: "#8fd0f0", pena: "#fbf8ff", // câmera e pena de escrever
   mec: "#f7f5fb", mecS: "#d3cbe4", // segunda cor do cabelo
 };
 const cores = (c) => criarPaleta({ ...BASE, ...c });

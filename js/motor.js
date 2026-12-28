@@ -6,7 +6,7 @@
 //
 // IMPORTANTE: ao mudar uma regra no Python, mude aqui também (e vice-versa).
 
-import { autorValido, fossilValido, limpar } from "./progresso.js";
+import { MAX_ANOTACOES, autorValido, fossilValido, limpar } from "./progresso.js";
 
 const CHAVE_SAVE = "rpg-save";
 const CHAVE_FOTO = "rpg-foto-"; // as fotos coladas no diário, uma por chave (fora do save, que é gravado a cada passo)
@@ -20,6 +20,18 @@ const DIRECOES = {
 };
 
 class ErroJogo extends Error {}
+const ESPACO_FOTOS = 4e6; // letras: o aparelho guarda umas 5 milhões, e o resto fica livre para o progresso
+function guardarFoto(foto) { // devolve o código dela (null se não couber)
+  let usado = 0;
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i), v = localStorage.getItem(k);
+    if (v === foto && k.startsWith(CHAVE_FOTO)) return k.slice(CHAVE_FOTO.length); // o mesmo bilhete, anotado por outro personagem: a foto é uma só
+    usado += k.length + v.length;
+  }
+  if (usado + foto.length > ESPACO_FOTOS) return null;
+  const codigo = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  try { localStorage.setItem(CHAVE_FOTO + codigo, foto); return codigo; } catch { return null; }
+}
 const randint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const escolher = (lista) => lista[Math.floor(Math.random() * lista.length)];
 const copia = (o) => JSON.parse(JSON.stringify(o));
@@ -277,13 +289,13 @@ export class Motor {
         || (q.nivel && this.nivelYanjiro(e.yanjiro.xp) >= q.nivel))) e.paginas.push(id);
     }
   }
-  rota_anotacoes(req) { // {} lista · {salvar: {id?, titulo, texto, autor?, lugar?, fossil?, foto?}} · {apagar: id} · {ver_foto: código}
+  rota_anotacoes(req) { // {} lista · {salvar: {id?, titulo, texto, autor?, lugar?, fossil?, sobre?, foto?}} · {responder: {responde, lugar, titulo, texto, autor}} · {apagar: id} · {ver_foto: código}
     this.exigirJogo();
-    const e = this.estado, s = req.salvar;
+    const e = this.estado, s = req.responder ?? req.salvar;
     if ("ver_foto" in req) return { foto: /^[0-9a-f]{16}$/.test(req.ver_foto) ? localStorage.getItem(CHAVE_FOTO + req.ver_foto) : null };
-    if ("apagar" in req) for (const a of e.anotacoes) if (a.id === req.apagar && a.foto) localStorage.removeItem(CHAVE_FOTO + a.foto);
+    if ("apagar" in req) for (const a of e.anotacoes) { if (a.id === req.apagar && a.foto && !e.anotacoes.some((x) => x !== a && x.foto === a.foto)) localStorage.removeItem(CHAVE_FOTO + a.foto); if (a.sobre === req.apagar) delete a.sobre; if (a.responde === req.apagar) a.responde = 0; }
     if ("apagar" in req) e.anotacoes = e.anotacoes.filter((a) => a.id !== req.apagar);
-    else if ("salvar" in req) {
+    else if ("salvar" in req || "responder" in req) {
       if (typeof s?.titulo !== "string" || typeof s.texto !== "string") throw new ErroJogo("Anotação inválida.");
       const titulo = s.titulo.trim().slice(0, 60), texto = s.texto.trim().slice(0, 3000);
       if (!titulo && !texto) throw new ErroJogo("Escreva alguma coisa antes de guardar.");
@@ -293,21 +305,31 @@ export class Motor {
         if (!fossilValido(fossil, this)) throw new ErroJogo("Esse fóssil não existe.");
         if (e.anotacoes.some((x) => x.fossil === fossil && x.autor === autor)) return { anotacoes: copia(e.anotacoes) }; // já registrado: o que ele escreveu fica como está
       }
-      let a = e.anotacoes.find((x) => x.id === s.id && (x.lugar ?? null) === lugar) ?? (lugar ? e.anotacoes.find((x) => x.lugar === lugar && x.autor === autor) : undefined);
+      const sobre = s.sobre ?? null; // o registro do bilhete de um amigo
+      if (sobre !== null) {
+        if (!e.anotacoes.some((x) => x.id === sobre)) throw new ErroJogo("Esse bilhete não está mais no mural.");
+        if (e.anotacoes.some((x) => x.sobre === sobre && x.autor === autor)) return { anotacoes: copia(e.anotacoes) };
+      }
+      const responde = "responder" in req ? s.responde : null; // resposta é sempre um bilhete novo: o primeiro de cada um fica como está
+      if (responde !== null && (!lugar || !e.anotacoes.some((x) => x.id === responde && x.lugar === lugar))) throw new ErroJogo("Esse bilhete não está mais no mural.");
+      let a = responde !== null ? undefined : e.anotacoes.find((x) => x.id === s.id && (x.lugar ?? null) === lugar) ?? (lugar ? e.anotacoes.find((x) => x.lugar === lugar && x.autor === autor && !("responde" in x)) : undefined);
       if (!a) {
-        if (e.anotacoes.length >= 300) throw new ErroJogo("O diário está cheio! Apague uma anotação antiga primeiro.");
+        if (e.anotacoes.length >= MAX_ANOTACOES) throw new ErroJogo("O diário está cheio! Apague uma anotação antiga primeiro.");
         a = { id: Math.max(0, ...e.anotacoes.map((x) => x.id)) + 1 };
         if (lugar) a.lugar = lugar;
-        if (fossil !== null) {
-          a.fossil = fossil;
+        if (responde !== null) a.responde = responde;
+        if (fossil !== null) a.fossil = fossil;
+        if (sobre !== null) a.sobre = sobre;
+        if (fossil !== null || sobre !== null) {
           if (typeof s.foto === "string" && s.foto.length <= 200000 && s.foto.startsWith("data:image/jpeg;base64,/9j/")) {
-            const codigo = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
-            try { localStorage.setItem(CHAVE_FOTO + codigo, s.foto); a.foto = codigo; } catch {} // sem espaço no aparelho: fica só o texto
+            const codigo = guardarFoto(s.foto);
+            if (codigo) a.foto = codigo; // sem espaço no aparelho: fica só o texto
           }
         }
         e.anotacoes.push(a);
       }
-      Object.assign(a, { titulo: titulo || "Sem título", texto, data: new Date().toLocaleDateString("pt-BR") });
+      Object.assign(a, { titulo: titulo || "Sem título", texto });
+      a.data ??= new Date().toLocaleDateString("pt-BR"); // editar não muda o dia em que foi escrita
       if (!("autor" in a) && autor) a.autor = autor; // quem escreveu primeiro continua assinando
     }
     if (Object.keys(req).length) this.salvar();

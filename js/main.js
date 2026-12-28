@@ -15,6 +15,7 @@ import { spriteCriatura } from "./sprites.js";
 import { Inicio } from "./inicio.js";
 import { comNome, heroiEscolhido, nomeHeroi } from "./escolha.js";
 import { HEROIS } from "./herois.js";
+import { REGISTRO } from "./personagem.js";
 import { aj, aoMudar, nomeTecla, qual, traduzir } from "./ajustes.js";
 
 const $ = (id) => document.getElementById(id);
@@ -188,7 +189,7 @@ function tentarPasso() {
   const agora = performance.now();
   if (dir !== dirAntes) { dirAntes = dir; dirDesde = agora; }
   if (fp.ativa) return; // na primeira pessoa quem anda é o primeira.js
-  if (!dir || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.ocupando || !estado) return;
+  if (!dir || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || cena || diario.ocupando || !estado) return;
   const falta = Math.hypot(mapa.vis.x - mapa.pos.x, mapa.vis.y - mapa.pos.y);
   if (falta > QUASE_CHEGANDO) return; // termina o passo atual
   const [vx, vy] = VETOR[dir];
@@ -234,7 +235,7 @@ async function sincronizar() { // espera o servidor alcançar o que já foi anda
 // Batalha: começa quando o jogador encosta numa criatura selvagem do mapa
 let fimBatalha = 0, batalhaAntes = false;
 mapa.ambiente.aoEncostar = (b) => {
-  if (inicio.naCapa || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.ocupando || !estado || estado.batalha) return false;
+  if (inicio.naCapa || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || cena || diario.ocupando || !estado || estado.batalha) return false;
   if (performance.now() - fimBatalha < 1500) return false; // um respiro depois de cada batalha
   if (!estado.time.some((c) => c.hp > 0)) return false;   // time sem forças: elas só passam
   iniciarEncontro(b);
@@ -371,6 +372,7 @@ $("bt-som").onclick = alternarSom;
 addEventListener("keydown", (e) => {
   som.iniciar(); // o navegador só libera o som depois de uma tecla ou clique
   if (e.ctrlKey || e.altKey || e.metaKey) return; // Ctrl+C, Ctrl+F... são do navegador, não do jogo
+  if (cena) { if (!e.repeat) cena.pulou = true; e.preventDefault(); return; }
   if (diario.editando) return e.key === "Escape" ? diario.fecharEditor() : undefined; // escrevendo uma anotação
   if (diario.aberto && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); return e.repeat ? undefined : diario.vizinha(e.key === "ArrowLeft" ? -1 : 1); }
   if (ficha.aberta) {
@@ -378,10 +380,11 @@ addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); return ficha.mudar(e.key === "ArrowLeft" ? -1 : 1); }
   }
   const k = traduzir(e); // a tecla que o jogador escolheu vira a de fábrica
-  if (diario.lendo) { // lendo um mural: L ou Esc fecham, E passa para a escrita; as setas rolam o texto
+  if (diario.lendo) { // lendo um mural: L ou Esc fecham, E passa para a escrita, R responde; as setas rolam o texto
     if (e.repeat) return;
     if (k === "l" || e.key === "Escape") return diario.fecharLeitor();
     if (k === "e") { e.preventDefault(); diario.editarLido(); }
+    else if (e.key.toLowerCase() === "r") { e.preventDefault(); diario.responderLido(); }
     return;
   }
   if (k === "m" && !e.repeat) return alternarSom();
@@ -473,6 +476,32 @@ $("time-fechar").onclick = fecharTime;
 
 // ---------- Beta 3.0: conversar com os moradores ----------
 let conversa = null; // { d: diálogo do servidor, i: fala atual, npc }
+// Leu o bilhete de um amigo: ele confere o mural, tira uma foto e anota no diário. Qualquer tecla ou toque pula a cena.
+let cena = null;
+function fotoDoBilhete(n) { // o mural de perto, com o papel do amigo
+  const c = Object.assign(document.createElement("canvas"), { width: 480, height: 360 }), g = c.getContext("2d"), serifa = 'Georgia, "Noto Serif", serif';
+  for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? "#9a6a3c" : "#a87644"; g.fillRect(0, i * 60, 480, 60); g.fillStyle = "#6e4826"; g.fillRect(0, i * 60, 480, 3); for (let k = 0; k < 5; k++) { g.fillStyle = "rgba(70,40,16,.28)"; g.fillRect((i * 97 + k * 113) % 470, i * 60 + 14 + ((k * 17) % 38), 46, 2); } }
+  g.translate(240, 180); g.rotate(-0.025); g.translate(-240, -180);
+  g.fillStyle = "rgba(40,20,8,.4)"; g.fillRect(57, 31, 376, 310); g.fillStyle = "#fbf2d8"; g.fillRect(50, 24, 376, 310);
+  g.fillStyle = "#7a2a1e"; g.font = `bold 25px ${serifa}`; g.fillText(n.titulo, 70, 68, 336);
+  g.font = `19px ${serifa}`; g.fillStyle = "#3a2a1c";
+  const linhas = [];
+  for (const p of n.texto.split("\n")) { let l = ""; for (const w of p.split(" ")) { if (l && g.measureText(`${l} ${w}`).width > 336) { linhas.push(l); l = w; } else l = l ? `${l} ${w}` : w; } linhas.push(l); }
+  linhas.slice(0, 8).forEach((l, i) => g.fillText(i === 7 && linhas.length > 8 ? `${l}…` : l, 70, 100 + i * 25, 336));
+  g.fillStyle = "#6b2a1e"; g.textAlign = "right"; g.font = 'italic 28px "Segoe Print", "Dancing Script", "Z003", "URW Chancery L", cursive'; g.fillText(HEROIS[n.autor].nome, 406, 318);
+  g.fillStyle = "#c8323a"; g.beginPath(); g.arc(238, 30, 9, 0, 7); g.fill(); g.fillStyle = "#ff9a94"; g.fillRect(233, 25, 4, 4);
+  return c;
+}
+function mostrarPolaroide(foto, titulo, recado) {
+  const pol = $("polaroide"), c = pol.querySelector("canvas");
+  c.getContext("2d").drawImage(foto, 0, 0, c.width, c.height);
+  pol.querySelector("span").textContent = titulo; pol.querySelector("small").textContent = recado;
+  for (const id of ["flash", "polaroide"]) { const el = $(id); el.classList.add("oculto"); void el.offsetWidth; el.classList.remove("oculto"); }
+  setTimeout(() => $("flash").classList.add("oculto"), 500);
+  clearTimeout(tirarFoto.timer);
+  tirarFoto.timer = setTimeout(() => pol.classList.add("oculto"), 3800);
+}
+addEventListener("pointerdown", (e) => { if (cena && !cena.pulou) { cena.pulou = true; e.preventDefault(); e.stopPropagation(); } }, true);
 function lerMural() { // tecla L: só leitura
   if (!estado || ocupado || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.ocupando) return;
   const mural = mapa.muralPerto(mapa.pos);
@@ -650,6 +679,27 @@ const diario = new Diario({ D, api, som, tecla: (t) => tecla(t), nomeAlvo, desen
   } catch (e) { avisar(e.message); }
 } });
 diario.aoMudarNotas = (l) => mapa.porBilhetes(l);
+diario.aoLer = async (lugar, novos) => {
+  if (!novos.length || cena || !estado) return;
+  const o = mapa.ocioso, mural = mapa.murais.find((m) => m.lugar === lugar), comCamera = !!estado.itens?.camera, fotos = comCamera ? novos.map(fotoDoBilhete) : [];
+  const eu = (cena = { pulou: false }), flash = () => { som.tocar("foto", 0.9); mostrarPolaroide(fotos[0], `Bilhete do ${HEROIS[novos[0].autor].nome}`, "Colada no diário"); };
+  // só espera a cena chegar naquele ponto; pular (ou algo interromper a animação) libera tudo na hora
+  const ate = (t) => new Promise((ok) => { const ver = () => (eu.pulou || o.nome !== "registro" || o.t >= t ? ok() : requestAnimationFrame(ver)); ver(); });
+  try {
+    if (!fp.ativa && o) {
+      const dx = mural.x - mapa.pos.x, dy = mural.y - mapa.pos.y;
+      mapa.dir = dy < 0 ? "cima" : dy > 0 ? "baixo" : dx < 0 ? "esquerda" : "direita";
+      mapa.cena = true; o.comecar("registro");
+      await ate(REGISTRO.camera);
+      if (comCamera) { await ate(REGISTRO.foto); if (!eu.pulou) flash(); } else if (o.nome === "registro") o.t = REGISTRO.diario;
+      await ate(REGISTRO.diario + 1.7);
+      if (!eu.pulou) som.tocar("escrever", 0.7);
+      await ate(99);
+    } else if (comCamera) flash();
+    for (const [i, n] of novos.entries()) await diario.registrarBilhete(n, fotos[i]?.toDataURL("image/jpeg", 0.85));
+    avisar(`📓 ${nomeHeroi()} anotou no diário: ${novos.map((n) => `bilhete do ${HEROIS[n.autor].nome}`).join(" e ")}.`);
+  } catch (e) { avisar(e.message); } finally { if (o?.nome === "registro") o.parar(); mapa.cena = false; cena = null; }
+};
 function alternarDiario() {
   if (!estado || batalha.ativa || bolsa.aberta || menuAberto || conversa) return;
   if (diario.aberto) return diario.fechar();
@@ -710,6 +760,7 @@ window.voltarDoCelular = () => {
   if (inicio.naCapa) return false;
   if (!$("sair").classList.contains("oculto")) { $("sair").classList.add("oculto"); return true; }
   if (conversa) { fecharDialogo(); return true; }
+  if (cena) { cena.pulou = true; return true; }
   if (diario.lendo) { diario.fecharLeitor(); return true; }
   if (diario.editando) { diario.fecharEditor(); return true; }
   if (diario.aberto) { diario.fechar(); return true; }
@@ -749,7 +800,7 @@ function quadro(agora) {
   if (limite && agora - anterior < 1000 / limite - 4) { requestAnimationFrame(quadro); return; }
   const dt = Math.max(0, Math.min(0.05, (agora - anterior) / 1000)); // o 1º quadro pode vir "antes" do relógio
   anterior = agora;
-  const semControle = !estado || inicio.naCapa || inicio.aberto || batalha.ativa || menuAberto || bolsa.aberta || conversa || diario.ocupando || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
+  const semControle = !estado || inicio.naCapa || inicio.aberto || batalha.ativa || menuAberto || bolsa.aberta || conversa || cena || diario.ocupando || !$("atualizacao").classList.contains("oculto") || !$("sair").classList.contains("oculto");
   mapa.ocupado = () => semControle || menuAberto || ocupado; // com algo aberto, o Yanjiro não começa animação
   if (fp.ativa) fp.quadro(dt, agora / 1000, !semControle && !menuAberto && !ocupado && !estado?.batalha);
   else mapa.desenhar(dt, agora / 1000);

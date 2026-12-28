@@ -9,6 +9,7 @@ const tem = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const textos = (v, vale = () => true) => [...new Set(lista(v).filter((x) => typeof x === "string" && x.length <= 80 && vale(x)))];
 const contas = (v, vale = () => true) => Object.fromEntries(Object.entries(dic(v)).filter(([k]) => k.length <= 80 && k !== "__proto__" && vale(k)).map(([k, n]) => [k, num(n, 0, 1e6)]));
 
+export const MAX_ANOTACOES = 1500; // dos cinco personagens juntos (igual ao servidor/missoes.py)
 export const autorValido = (v) => typeof v === "string" && /^[a-z]{1,20}$/.test(v); // quem assina a anotação: o id do personagem (herois.js)
 
 // o número do fóssil: primeiro os das missões, depois os do mapa (a mesma ordem do moradores.js)
@@ -35,7 +36,7 @@ export function limpar(p, m) { // m: o motor.js (dados do jogo e contas das cria
     return n;
   };
   const ids = new Set(), murais = new Set(), anotacoes = [];
-  for (let a of lista(p.anotacoes).slice(0, 300)) {
+  for (let a of lista(p.anotacoes).slice(0, MAX_ANOTACOES)) {
     a = dic(a);
     if (["titulo", "texto", "data"].some((k) => typeof a[k] !== "string")) falha();
     const id = num(a.id, 1, 1e9);
@@ -44,10 +45,15 @@ export function limpar(p, m) { // m: o motor.js (dados do jogo e contas das cria
     const n = { id, titulo: a.titulo.slice(0, 60), texto: a.texto.slice(0, 3000), data: a.data.slice(0, 20) };
     if (autorValido(a.autor)) n.autor = a.autor;
     if (fossilValido(a.fossil, m)) n.fossil = a.fossil;
+    if (Number.isInteger(a.sobre)) n.sobre = a.sobre;
     if (typeof a.foto === "string" && /^[0-9a-f]{16}$/.test(a.foto)) n.foto = a.foto; // só o código: a foto fica no aparelho
-    if (typeof a.lugar === "string" && !murais.has(`${a.lugar}|${n.autor}`) && (m.M.murais || []).some((x) => x.lugar === a.lugar)) { murais.add(`${a.lugar}|${n.autor}`); n.lugar = a.lugar; }
+    const noMural = typeof a.lugar === "string" && (m.M.murais || []).some((x) => x.lugar === a.lugar);
+    if (noMural && Number.isInteger(a.responde)) { n.lugar = a.lugar; n.responde = a.responde; } // respostas: quantas houver
+    else if (noMural && !murais.has(`${a.lugar}|${n.autor}`)) { murais.add(`${a.lugar}|${n.autor}`); n.lugar = a.lugar; }
     anotacoes.push(n);
   }
+  for (const n of anotacoes) if ("responde" in n && !ids.has(n.responde)) n.responde = 0;
+  for (const n of anotacoes) if ("sobre" in n && !ids.has(n.sobre)) delete n.sobre; // o registro só aponta para um bilhete que veio junto
   const j = dic(p.jogador), time = lista(p.time), caixa = lista(p.caixa), missoes = new Set(m.MS.missoes.map((x) => x.id)), paginas = new Set(m.DI.paginas.map((x) => x.id)), regioes = new Set(m.M.regioes.map((x) => x.nome));
   if (time.length < 1 || time.length > 6 || caixa.length > 2000) falha();
   return {

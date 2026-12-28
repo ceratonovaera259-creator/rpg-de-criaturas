@@ -15,6 +15,7 @@ export class Diario {
     this.filtro = "pendentes";
     this.sel = {}; // o que está escolhido em cada parte
     this.notas = [];
+    this.aoLer = null; // terminou de ler um mural: o main.js mostra o personagem anotando
     this.aoMudarNotas = null; // o mapa mostra os bilhetes nos murais
     $("diario-fechar").onclick = () => this.fechar();
     for (const b of document.querySelectorAll("#diario .aba")) b.onclick = () => this.irPara(b.dataset.aba);
@@ -27,6 +28,7 @@ export class Diario {
     };
     $("leitor-fechar").onclick = () => this.fecharLeitor();
     $("leitor-editar").onclick = () => this.editarLido();
+    $("leitor-responder").onclick = () => this.responderLido();
     $("nota-editor").addEventListener("keydown", (e) => { // digitando, as teclas não são do jogo
       e.stopPropagation();
       if (e.key === "Escape") this.fecharEditor();
@@ -199,34 +201,87 @@ export class Diario {
   }
 
   // ---------- anotações do jogador ----------
-  fecharEditor() { $("nota-editor").classList.add("oculto"); document.activeElement?.blur(); }
+  fecharEditor() {
+    $("nota-editor").classList.add("oculto"); document.activeElement?.blur();
+    const lugar = this.anotarDepois; this.anotarDepois = null;
+    if (lugar) this.aoLer?.(lugar, this.novosNoMural(lugar));
+  }
   trocarNotas(l) { this.notas = l; this.aoMudarNotas?.(l); }
   // só ler o bilhete do mural, sem risco de mudar nada (tecla L); devolve false se o mural está vazio
   abrirLeitor(lugar) {
     const todos = this.notas.filter((x) => x.lugar === lugar);
     if (!todos.length) return false;
     this.lido = lugar;
+    const novos = new Set(this.novosNoMural(lugar)), amigos = this.dosAmigos(lugar), meus = todos.filter((n) => this.minha(n));
+    let primeiroNovo = null;
     $("leitor-onde").textContent = `📌 Mural: ${lugar}`;
     const faz = (tag, className, textContent) => Object.assign(document.createElement(tag), { className, textContent });
     $("leitor-rolo").replaceChildren(...todos.map((n) => { // o primeiro bilhete e, embaixo, as respostas dos outros
       const a = document.createElement("article"), quem = nomeDe(n.autor);
       a.append(faz("h2", "", n.titulo), faz("div", "leitor-texto", n.texto));
       if (quem) a.append(faz("p", "assina-nota", quem));
+      if (novos.has(n)) primeiroNovo ??= a;
+      const minha = this.minha(n);
+      if ((minha ? meus : amigos).length > 1) { // conversa comprida: cada bilhete tem o seu botão
+        const p = faz("div", "no-bilhete", "");
+        this.botao(p, minha ? "Editar" : `Responder ao ${quem}`, () => { if (!minha) return this.responderLido(n); this.fecharLeitor(false); this.abrirEditor(n); });
+        a.append(p);
+      }
       return a;
     }));
-    $("leitor-editar").querySelector("span").textContent = this.meuBilhete(lugar) ? "Editar" : "Responder";
+    $("leitor-responder").classList.toggle("oculto", !amigos.length);
+    if (amigos.length) $("leitor-responder").querySelector("span").textContent = `Responder ao ${nomeDe(amigos.at(-1).autor)}`; // o último que um amigo deixou
+    $("leitor-editar").classList.toggle("oculto", !this.meuBilhete(lugar)); // quem ainda não tem bilhete aqui só responde
     $("leitor-fechar").querySelector("small").textContent = `(${this.tecla("L")} ou Esc)`; $("leitor-editar").querySelector("small").textContent = `(${this.tecla("E")})`;
     $("nota-leitor").classList.remove("oculto");
-    $("leitor-rolo").scrollTop = 0; $("leitor-rolo").focus({ preventScroll: true }); // as setas rolam o texto
+    const rolo = $("leitor-rolo");
+    rolo.scrollTop = 0; rolo.focus({ preventScroll: true }); // as setas rolam o texto
+    const abre = primeiroNovo ?? rolo.lastChild; // abre no primeiro que ele não leu; se já leu tudo, no mais recente
+    if (abre !== rolo.firstChild) rolo.scrollTop = abre.getBoundingClientRect().top - rolo.getBoundingClientRect().top;
     this.som.tocar("pagina", 0.7);
     return true;
   }
-  fecharLeitor() { $("nota-leitor").classList.add("oculto"); document.activeElement?.blur(); }
-  editarLido() { this.fecharLeitor(); this.abrirEditor(null, this.lido); }
+  fecharLeitor(anota = true) {
+    $("nota-leitor").classList.add("oculto"); document.activeElement?.blur();
+    if (anota) this.aoLer?.(this.lido, this.novosNoMural(this.lido)); // terminou de ler: ele registra os bilhetes dos amigos
+  }
+  editarLido() { if (!this.meuBilhete(this.lido) && this.dosAmigos(this.lido).length) return this.responderLido(); this.fecharLeitor(false); this.abrirEditor(null, this.lido); }
+  // responde o bilhete n (ou o último que um amigo deixou); depois de escrever, ele ainda anota no diário o que leu
+  responderLido(n = this.dosAmigos(this.lido).at(-1)) { if (!n) return; this.fecharLeitor(false); this.responder(n); this.anotarDepois = n.lugar; }
+  responder(n) { this.abrirEditor(null, n.lugar, `Resposta para o ${nomeDe(n.autor)}`, n.id); }
+  // para quem é a resposta: um botão por amigo com bilhete neste mural. Trocar o amigo troca o bilhete respondido (o último dele) e o título, se o jogador não mexeu nele
+  escolherPara() {
+    const cx = $("nota-para"), original = this.notas.find((x) => x.id === this.responde), ultimos = new Map(this.responde === null ? [] : this.dosAmigos(this.lugar).map((x) => [x.autor, x]));
+    if (original && ultimos.has(original.autor)) ultimos.set(original.autor, original); // o bilhete em que ele clicou continua sendo o dele
+    cx.classList.toggle("oculto", !ultimos.size);
+    cx.replaceChildren(Object.assign(document.createElement("span"), { textContent: "Para:" }));
+    const titulo = (x) => `Resposta para o ${nomeDe(x.autor)}`, marcar = () => { for (const b of cx.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.id === String(this.responde)); };
+    for (const x of ultimos.values()) {
+      this.botao(cx, nomeDe(x.autor), () => {
+        const antes = this.notas.find((y) => y.id === this.responde), t = $("nota-titulo");
+        if (!t.value.trim() || (antes && t.value === titulo(antes))) t.value = titulo(x);
+        this.responde = x.id; marcar(); $("nota-texto").focus();
+      }).dataset.id = x.id;
+    }
+    marcar();
+  }
+  dosAmigos(lugar) { return this.notas.filter((n) => n.lugar === lugar && !this.minha(n)); }
 
-  // cada personagem tem o seu bilhete em cada mural; os de antes da assinatura são de quem os guardar de novo
-  meuBilhete(lugar) { const eu = heroiEscolhido(), l = this.notas.filter((x) => x.lugar === lugar); return l.find((x) => x.autor === eu) ?? l.find((x) => !x.autor) ?? null; }
+  // cada personagem tem o seu bilhete em cada mural, fora as respostas ("responde"); os de antes da assinatura são de quem os guardar de novo
+  meuBilhete(lugar) { const eu = heroiEscolhido(), l = this.notas.filter((x) => x.lugar === lugar && !("responde" in x)); return l.find((x) => x.autor === eu) ?? l.find((x) => !x.autor) ?? null; }
   minha(n) { return !nomeDe(n.autor) || n.autor === heroiEscolhido(); }
+
+  // bilhetes de amigos que este personagem ainda não anotou no diário
+  novosNoMural(lugar) { const eu = heroiEscolhido(); return this.notas.filter((n) => n.lugar === lugar && nomeDe(n.autor) && n.autor !== eu && !this.registroDe(n)); }
+  registroDe(n) { const eu = heroiEscolhido(); return this.notas.find((x) => x.sobre === n.id && x.autor === eu); }
+  // vira uma página com a foto do bilhete; o texto só conta o que aconteceu, e o comentário é o jogador quem escreve
+  async registrarBilhete(n, foto) {
+    const autor = heroiEscolhido(), quem = nomeDe(n.autor), aQuem = this.notas.find((x) => x.id === n.responde)?.autor;
+    const respondeu = aQuem ? aQuem === autor : this.notas.some((x) => x.lugar === n.lugar && x.autor === autor && x.id < n.id);
+    const texto = `${quem} ${respondeu ? "respondeu" : nomeDe(aQuem) && aQuem !== n.autor ? `respondeu ao ${nomeDe(aQuem)}` : "deixou um bilhete"} no mural: ${n.lugar}.${foto ? "\nTirei uma foto para guardar." : ""}`;
+    this.trocarNotas((await this.api.anotacoes({ salvar: { titulo: `Bilhete do ${quem}`, texto, autor, sobre: n.id, ...(foto ? { foto } : {}) } })).anotacoes);
+    this.sel.notas = this.registroDe(n)?.id;
+  }
 
   // foto de um fóssil: vira uma página nas anotações de quem fotografou, com a foto colada (uma por fóssil).
   // O texto só diz o que o jogo sabe; o comentário é o jogador quem escreve. Devolve quantas páginas novas.
@@ -241,25 +296,30 @@ export class Diario {
     return novos.length;
   }
 
-  // lugar: o mural onde o bilhete vai ficar (se ele já tem um lá, abre esse); titulo: já começa preenchido
-  abrirEditor(n = null, lugar = n?.lugar ?? null, titulo = "") {
-    n ??= lugar ? this.meuBilhete(lugar) : null;
-    this.nota = n?.id ?? null; this.lugar = lugar;
+  // lugar: o mural onde o bilhete vai ficar (se ele já tem um lá, abre esse); titulo: já começa preenchido; responde: o id do bilhete respondido
+  abrirEditor(n = null, lugar = n?.lugar ?? null, titulo = "", responde = null) {
+    n ??= lugar && responde === null ? this.meuBilhete(lugar) : null;
+    this.nota = n?.id ?? null; this.lugar = lugar; this.responde = responde;
     $("nota-onde").textContent = lugar ? `📌 Mural: ${lugar}` : ""; $("nota-onde").classList.toggle("oculto", !lugar);
     const ar = $("nota-arrancar"); delete ar.dataset.certeza; ar.textContent = "Arrancar"; ar.classList.toggle("oculto", !(lugar && n));
     $("nota-guardar").textContent = lugar ? "Pregar no mural" : "Guardar";
     $("nota-titulo").value = n?.titulo || titulo; $("nota-texto").value = n?.texto || "";
+    this.escolherPara();
     $("nota-editor").classList.remove("oculto");
     (n || titulo ? $("nota-texto") : $("nota-titulo")).focus();
   }
   async guardarNota() {
     try {
       const antes = new Set(this.notas.map((n) => n.id));
-      const r = await this.api.anotacoes({ salvar: { id: this.nota, titulo: $("nota-titulo").value, texto: $("nota-texto").value, autor: heroiEscolhido(), ...(this.lugar ? { lugar: this.lugar } : {}) } });
+      const escrito = { titulo: $("nota-titulo").value, texto: $("nota-texto").value, autor: heroiEscolhido(), ...(this.lugar ? { lugar: this.lugar } : {}) }, resposta = this.responde !== null;
+      if (resposta && !escrito.texto.trim()) throw new Error("Escreva a resposta antes de pregar no mural.");
+      const r = await this.api.anotacoes(resposta ? { responder: { ...escrito, responde: this.responde } } : { salvar: { ...escrito, id: this.nota } });
+      if (resposta && !r.anotacoes.some((n) => !antes.has(n.id))) throw new Error("O jogo ainda está na versão antiga. Copie o texto, feche e abra o jogo de novo."); // servidor aberto antes da atualização
+      const para = resposta && nomeDe(this.notas.find((n) => n.id === this.responde)?.autor);
       this.trocarNotas(r.anotacoes);
       this.sel.notas = this.nota ?? this.notas.find((n) => !antes.has(n.id))?.id;
       this.fecharEditor(); this.som.tocar("escrever", 0.9);
-      if (this.aberto) this.montar(); else this.avisar(`Bilhete pregado no mural! Ele também fica guardado no diário do ${nomeHeroi()}.`);
+      if (this.aberto) this.montar(); else if (para) this.avisar(`Resposta pregada no mural! ${para} vai ver quando ler.`); else this.avisar(`Bilhete pregado no mural! Ele também fica guardado no diário do ${nomeHeroi()}.`);
     } catch (e) { this.avisar(e.message); }
   }
 
@@ -269,14 +329,18 @@ export class Diario {
     this.album ??= new Map();
     try { if (!this.album.get(codigo)) this.album.set(codigo, (await this.api.anotacoes({ ver_foto: codigo })).foto); } catch {}
     const foto = this.album.get(codigo);
-    if (foto?.startsWith("data:image/jpeg;base64,")) p.append(Object.assign(new Image(), { src: foto, alt: "Foto do fóssil" }));
+    if (foto?.startsWith("data:image/jpeg;base64,")) p.append(Object.assign(new Image(), { src: foto, alt: "Foto colada no diário" }));
     else p.append(Object.assign(document.createElement("small"), { textContent: "A foto ficou no aparelho onde foi tirada." }));
+  }
+  botaoResposta(el, n, classe = "") { // quem já respondeu esse bilhete vai para a resposta
+    const feita = this.notas.find((x) => x.responde === n.id && x.autor === heroiEscolhido());
+    this.botao(el, feita ? "Ver resposta" : "Responder", () => { if (!feita) return this.responder(n); this.sel.notas = feita.id; this.som.tocar("fala", 0.6); this.montar(); }, classe);
   }
   abaNotas(esq, dir) {
     const minhas = this.notas.filter((n) => this.minha(n)); // cada personagem só tem as dele; as dos amigos ficam nos murais
     this.titulo(esq, `Anotações do ${nomeHeroi()}`, minhas.length === 1 ? "1 anotação" : `${minhas.length} anotações`);
     this.botao(esq, "＋ Nova anotação", () => this.abrirEditor(), "principal");
-    const itens = minhas.map((n) => ({ id: n.id, titulo: esc(n.titulo), sub: esc([n.lugar, n.data].filter(Boolean).join(" · ")), ico: n.lugar ? "📌" : "fossil" in n ? "📷" : "📝" })).reverse();
+    const itens = minhas.map((n) => ({ id: n.id, titulo: esc(n.titulo), sub: esc([n.lugar, n.data].filter(Boolean).join(" · ")), ico: n.lugar ? "📌" : n.foto || "fossil" in n ? "📷" : n.sobre ? "💬" : "📝" })).reverse();
     const id = this.escolha(itens);
     this.linhas(esq, itens, id, "Este espaço é todo seu: planos, dicas, lugares para voltar... Cada região também tem um mural para você deixar um bilhete, e a foto de um fóssil vira uma página aqui.");
     const n = minhas.find((x) => x.id === id);
@@ -287,14 +351,17 @@ export class Diario {
     cx.className = "corpo nota"; cx.textContent = n.texto;
     if (quem) cx.append(Object.assign(document.createElement("p"), { className: "assina-nota", textContent: quem }));
     if (n.foto) this.colarFoto(cx, n.foto);
-    for (const o of n.lugar ? this.notas.filter((x) => x.lugar === n.lugar && !this.minha(x)) : []) { // o bilhete do amigo fica no mural; aqui dá para comentar
+    for (const o of n.lugar ? new Map(this.dosAmigos(n.lugar).map((x) => [x.autor, x])).values() : []) { // o último bilhete de cada amigo fica no mural; aqui dá para comentar ou responder
       const r = Object.assign(document.createElement("div"), { className: "resposta destaque" });
       r.append(Object.assign(document.createElement("span"), { textContent: `💬 ${nomeDe(o.autor)} também deixou um bilhete neste mural.` }));
-      this.botao(r, "Comentar", () => this.abrirEditor(null, null, `Sobre o bilhete do ${nomeDe(o.autor)}`));
+      this.botao(r, "Comentar", () => { const r = this.registroDe(o); r ? this.abrirEditor(r) : this.abrirEditor(null, null, `Sobre o bilhete do ${nomeDe(o.autor)}`); });
+      if (n.responde !== o.id) this.botaoResposta(r, o); // esta página já é a resposta
       cx.append(r);
     }
     const pe = document.createElement("div");
     pe.className = "pe";
+    const lido = this.notas.find((x) => x.id === n.sobre && x.lugar); // a página é o registro do bilhete de um amigo
+    if (lido) this.botaoResposta(pe, lido, "principal");
     this.botao(pe, "Editar", () => this.abrirEditor(n));
     const ap = this.botao(pe, "Apagar", async () => {
       if (!ap.dataset.certeza) { ap.dataset.certeza = 1; ap.textContent = "Apagar mesmo?"; return; }

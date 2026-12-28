@@ -384,7 +384,7 @@ html.toque .aba { font-size: calc(21px * var(--fl, 1)); padding: 10px 22px 15px;
 .folha h4 { margin: .8em 0 .2em; color: #6b2a1e; font-size: 1em; }
 .folha p { margin: .4em 0; }
 .folha .sub { margin: 2px 0 8px; font-size: .86em; color: #7a6040; padding-bottom: 6px; border-bottom: 2px solid rgba(122, 80, 40, .35); }
-.folha .corpo { flex: 1; min-height: 0; overflow-y: auto; position: relative; animation: tinta .35s ease-out both; scrollbar-width: thin; scrollbar-color: #b08a58 transparent; }
+.folha .corpo { flex: 1; min-height: 0; overflow-y: auto; padding-right: 14px; /* a barra de rolagem não cobre o texto */ position: relative; animation: tinta .35s ease-out both; scrollbar-width: thin; scrollbar-color: #b08a58 transparent; }
 @keyframes tinta { from { opacity: 0; } }
 .lista { flex: 1; min-height: 0; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #b08a58 transparent; }
 .linha {
@@ -435,6 +435,9 @@ html.toque .aba { font-size: calc(21px * var(--fl, 1)); padding: 10px 22px 15px;
 #nota-editor input, #nota-editor textarea { font: 18px/1.45 Georgia, "Noto Serif", serif; color: #3a2a1c; background: rgba(255, 252, 240, .7); border: 1.5px solid #b08a58; border-radius: 5px; padding: 7px 10px; -webkit-user-select: text; user-select: text; }
 #nota-editor input { font-weight: bold; }
 #nota-onde { margin: 0; font: bold 16px Georgia, "Noto Serif", serif; color: #7a3b2e; }
+#nota-para { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: bold 16px Georgia, "Noto Serif", serif; color: #7a3b2e; }
+#nota-para .bt-papel { padding: 3px 12px; }
+#nota-para .bt-papel[aria-pressed="true"] { color: #fff6e0; background: #7a3b2e; border-color: #5a2a1c; }
 #nota-arrancar { margin-right: auto; }
 #nota-editor textarea { height: 300px; resize: none; }
 /* ler um mural: o mesmo papel, com o texto rolando e a assinatura de quem escreveu */
@@ -444,13 +447,16 @@ html.toque .aba { font-size: calc(21px * var(--fl, 1)); padding: 10px 22px 15px;
 #leitor-rolo h2 { margin: 0 0 8px; padding-bottom: 6px; font-size: calc(23px * var(--fl, 1)); color: #7a2a1e; border-bottom: 2px solid #c8a878; overflow-wrap: anywhere; }
 #leitor-rolo { min-height: 0; overflow-y: auto; outline: none; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #b08a58 transparent; }
 #leitor-rolo article + article { margin-top: 14px; padding-top: 14px; border-top: 2px dashed #c8a878; }
+.no-bilhete { display: flex; justify-content: flex-end; margin: 2px 4px 0; font-size: calc(15px * var(--fl, 1)); }
+#nota-leitor .pe { flex-wrap: wrap; }
 .leitor-texto { font-size: calc(18px * var(--fl, 1)); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .foto-colada { width: 72%; box-sizing: border-box; margin: 6px auto 12px; padding: 7px 7px 20px; background: #fffaf0; box-shadow: 0 2px 7px rgba(60, 30, 10, .5); transform: rotate(2deg); }
 .foto-colada img { display: block; width: 100%; aspect-ratio: 4 / 3; image-rendering: auto; }
 .foto-colada small { display: block; font-size: .7em; text-align: center; white-space: normal; }
 .resposta { clear: both; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 4px 0 0; white-space: normal; }
+.resposta { flex-wrap: wrap; justify-content: flex-end; } .resposta > span { flex: 1 1 100%; }
 .resposta .bt-papel { flex: none; white-space: nowrap; }
-.assina-nota { clear: both; margin: 12px 4px 4px; text-align: right; color: #6b2a1e; font-family: "Segoe Print", "Bradley Hand", "Dancing Script", "Z003", "URW Chancery L", cursive, Georgia; font-size: calc(24px * var(--fl, 1)); }
+.assina-nota { clear: both; margin: 12px 4px 4px; padding-right: 8px; /* a última letra é inclinada e passa da borda */ text-align: right; color: #6b2a1e; font-family: "Segoe Print", "Bradley Hand", "Dancing Script", "Z003", "URW Chancery L", cursive, Georgia; font-size: calc(24px * var(--fl, 1)); }
 html.toque #nota-editor { padding-top: 4px; } /* no celular fica no alto, livre do teclado */
 html.toque #nota-editor .papel { padding: 8px 12px; gap: 6px; width: min(760px, 86vw); }
 html.toque #nota-editor textarea { height: 22vh; min-height: 62px; }

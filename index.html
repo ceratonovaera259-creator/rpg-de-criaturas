@@ -51,7 +51,7 @@
 
     <div id="hud" class="oculto">
       <span id="hud-terreno"></span>
-      <span class="dica"><span class="so-teclado" id="hud-teclas"></span><span class="so-toque">Beta 6.1</span></span>
+      <span class="dica"><span class="so-teclado" id="hud-teclas"></span><span class="so-toque">Beta 6.2</span></span>
       <span id="hud-som"></span>
     </div>
     <!-- Barras do Yanjiro (Beta 1.0: só o visual, ainda não descem) -->
@@ -297,6 +297,7 @@
   <div id="nota-editor" class="oculto">
     <div class="papel">
       <p id="nota-onde" class="oculto"></p>
+      <div id="nota-para" class="oculto" role="group" aria-label="Para quem é a resposta"></div>
       <input id="nota-titulo" maxlength="60" placeholder="Título" autocomplete="off">
       <textarea id="nota-texto" maxlength="3000" placeholder="Escreva o que quiser..."></textarea>
       <div class="pe"><button id="nota-arrancar" type="button" class="bt-papel oculto">Arrancar</button><button id="nota-cancelar" type="button" class="bt-papel">Cancelar</button><button id="nota-guardar" type="button" class="bt-papel principal">Guardar</button></div>
@@ -308,7 +309,7 @@
     <div class="papel" role="dialog" aria-labelledby="leitor-onde">
       <p id="leitor-onde"></p>
       <div id="leitor-rolo" tabindex="0"></div>
-      <div class="pe"><button id="leitor-editar" type="button" class="bt-papel"><span>Editar</span> <small class="so-teclado"></small></button><button id="leitor-fechar" type="button" class="bt-papel principal">Fechar <small class="so-teclado"></small></button></div>
+      <div class="pe"><button id="leitor-responder" type="button" class="bt-papel"><span>Responder</span> <small class="so-teclado">(R)</small></button><button id="leitor-editar" type="button" class="bt-papel"><span>Editar</span> <small class="so-teclado"></small></button><button id="leitor-fechar" type="button" class="bt-papel principal">Fechar <small class="so-teclado"></small></button></div>
     </div>
   </div>
 
